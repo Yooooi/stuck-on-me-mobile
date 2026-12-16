@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: stuck-on-me-mobile
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /api/health

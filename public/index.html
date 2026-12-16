@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#52321f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="贴我头上" />
+  <title>贴我头上 · Stuck On Me 手机联机版</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="cabin-bg" aria-hidden="true">
+    <div class="cabin-lamp-glow"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Explosion / Victory FX Layer -->
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+  <!-- ==================== SCREEN 1: HOME ==================== -->
+  <main id="screen-home" class="screen active">
+    <div class="home-wrap">
+      <header class="brand-header">
+        <div class="mascot-badge" id="home-mascot"></div>
+        <div class="wood-sign">
+          <h1>贴我头上</h1>
+          <p class="subtitle">STUCK ON ME · 手机联机派对版</p>
+        </div>
+        <p class="tagline">人人都能看见你额头上的牌，唯独你自己看不到！</p>
+      </header>
+
+      <section class="felt-panel home-card">
+        <div class="field-group">
+          <label for="input-name" class="field-label">你的昵称</label>
+          <input
+            id="input-name"
+            type="text"
+            maxlength="12"
+            placeholder="例如：圆桌小熊、阿明..."
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">挑选你的毛毡玩偶</span>
+          <div id="avatar-picker" class="avatar-picker"></div>
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-create-room" class="btn btn-primary btn-lg">
+            <span>🏠 创建新房间</span>
+          </button>
+
+          <div class="divider"><span>或者输入好友房间号</span></div>
+
+          <div class="join-row">
+            <input
+              id="input-room-code"
+              type="text"
+              maxlength="4"
+              placeholder="4位房间号"
+              autocapitalize="characters"
+              autocomplete="off"
+            />
+            <button id="btn-join-room" class="btn btn-secondary">加入房间</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="home-footer">
+        <button id="btn-open-rules-home" class="link-btn">📖 怎么玩？</button>
+        <span class="dot">·</span>
+        <button id="btn-open-pwa-tip" class="link-btn">📲 添加到手机桌面</button>
+      </footer>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 2: LOBBY ==================== -->
+  <main id="screen-lobby" class="screen">
+    <header class="top-bar">
+      <button id="btn-leave-lobby" class="icon-btn" title="退出房间">←</button>
+      <div class="top-bar-center">
+        <span class="top-title">温馨圆桌大厅</span>
+        <span id="lobby-count-badge" class="pill-badge">1 / 8 人</span>
+      </div>
+      <div class="top-bar-right">
+        <button id="btn-mute-lobby" class="icon-btn mute-btn" title="音效开关">🔊</button>
+        <button id="btn-rules-lobby" class="icon-btn rules-btn" title="规则说明">?</button>
+      </div>
+    </header>
+
+    <div class="lobby-scroll">
+      <!-- Room Code & Invite Card -->
+      <section class="felt-panel invite-panel">
+        <div class="invite-top">
+          <div>
+            <div class="invite-label">房间号（发给朋友即可加入）</div>
+            <div id="lobby-room-code" class="room-code-big">----</div>
+          </div>
+          <div class="invite-btns">
+            <button id="btn-copy-link" class="btn btn-primary btn-sm">📋 复制邀请链接</button>
+            <button id="btn-copy-code" class="btn btn-outline btn-sm">复制房号</button>
+          </div>
+        </div>
+        <p class="invite-tip">💡 推荐和朋友开着微信 / QQ / YY 语音，一边聊天一边互相套话！</p>
+      </section>
+
+      <!-- Seated Puppets -->
+      <section class="felt-panel">
+        <div class="section-head">
+          <h2>🧸 圆桌成员</h2>
+          <span class="section-sub">点击自己可换玩偶</span>
+        </div>
+        <div id="lobby-players" class="lobby-players-grid"></div>
+      </section>
+
+      <!-- Mode Settings -->
+      <section class="felt-panel">
+        <div class="section-head">
+          <h2>💥 猜错惩罚</h2>
+          <span id="host-setting-hint" class="section-sub">房主可调</span>
+        </div>
+        <div class="mode-toggle" id="lives-mode-toggle">
+          <button class="mode-chip active" data-lives="1">
+            <strong>💥 经典一击爆头</strong>
+            <small>猜错玩偶立刻嘭地爆掉</small>
+          </button>
+          <button class="mode-chip" data-lives="2">
+            <strong>❤️ 欢乐两条命</strong>
+            <small>第一次猜错排除，第二次爆</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- Deck Selection -->
+      <section class="felt-panel">
+        <div class="section-head">
+          <h2>🃏 选择主题卡包</h2>
+          <span class="section-sub">每局 24 张</span>
+        </div>
+        <div id="deck-list" class="deck-grid"></div>
+      </section>
+    </div>
+
+    <div class="sticky-bottom-bar" id="lobby-bottom-bar">
+      <div id="host-start-controls" class="start-controls">
+        <button id="btn-start-game" class="btn btn-primary btn-lg">
+          🚀 开始游戏
+        </button>
+        <button id="btn-start-practice" class="btn btn-wood btn-sm">
+          🧸 只有我一人？先点此单人试玩体验
+        </button>
+      </div>
+      <div id="guest-wait-banner" class="wait-banner hidden">
+        ⏳ 等待房主选好卡包后开始游戏...
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 3: GAME ==================== -->
+  <main id="screen-game" class="screen">
+    <header class="top-bar compact">
+      <div class="game-top-left">
+        <span id="game-room-chip" class="room-chip">----</span>
+        <span id="game-deck-chip" class="deck-chip">🐾 可爱动物园</span>
+      </div>
+      <div class="top-bar-right">
+        <button id="btn-back-lobby-game" class="icon-btn hidden" title="返回大厅">🏠</button>
+        <button id="btn-mute-game" class="icon-btn mute-btn" title="音效开关">🔊</button>
+        <button id="btn-rules-game" class="icon-btn rules-btn" title="规则说明">?</button>
+      </div>
+    </header>
+
+    <!-- Upper: Round Table Puppets & Forehead Cards -->
+    <section class="table-stage">
+      <div id="game-players-strip" class="players-strip"></div>
+    </section>
+
+    <!-- Middle: Turn Banner + Action Controls -->
+    <section class="turn-bar" id="turn-bar">
+      <div class="turn-info-row">
+        <div id="turn-status-text" class="turn-status">准备中...</div>
+        <div class="turn-btns">
+          <button id="btn-next-turn" class="btn btn-wood btn-sm hidden">下一位 →</button>
+          <button id="btn-toggle-guess" class="btn btn-gold btn-sm">🎯 我要猜词</button>
+        </div>
+      </div>
+
+      <!-- Quick reaction bar for voice companions -->
+      <div class="react-row" id="react-row">
+        <span class="react-label">快捷回应:</span>
+        <button class="react-btn" data-react="yes">✅ 是</button>
+        <button class="react-btn" data-react="no">❌ 不是</button>
+        <button class="react-btn" data-react="maybe">🤔 不好说</button>
+        <button class="react-btn" data-react="laugh">😂</button>
+        <button class="react-btn" data-react="shock">😱</button>
+      </div>
+
+      <!-- Guess mode banner -->
+      <div id="guess-mode-banner" class="guess-banner hidden">
+        <span>🎯 <strong>猜词模式已开启</strong>：点击下方一张卡牌，锁定你额头上的答案！</span>
+        <button id="btn-cancel-guess" class="btn btn-outline btn-xs">取消</button>
+      </div>
+    </section>
+
+    <!-- Lower: 24-Card Elimination Grid -->
+    <section class="board-section">
+      <div class="board-toolbar">
+        <div class="board-counter">
+          剩余候选 <strong id="remaining-count">24</strong> / 24 张
+          <span class="board-tip-inline">（点卡牌翻倒排除）</span>
+        </div>
+        <div class="board-tools">
+          <button id="btn-filter-alive" class="chip-btn">仅看剩余</button>
+          <button id="btn-reset-board" class="chip-btn">全部翻回</button>
+        </div>
+      </div>
+
+      <div id="cards-grid" class="cards-grid"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Confirm Guess Modal -->
+  <div id="modal-confirm-guess" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel">
+      <div class="modal-emoji" id="confirm-guess-emoji">🐼</div>
+      <h3>锁定最终猜测？</h3>
+      <p class="modal-desc">
+        你确定自己额头上贴的是 <strong id="confirm-guess-name">大熊猫</strong> 吗？
+      </p>
+      <p id="confirm-guess-warn" class="warn-note">⚠️ 猜错你的毛毡玩偶就会「嘭」地爆掉哦！</p>
+      <div class="modal-actions">
+        <button id="btn-confirm-guess-cancel" class="btn btn-outline">再想想</button>
+        <button id="btn-confirm-guess-ok" class="btn btn-danger">💥 就是它！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boom Explosion Announcement Modal -->
+  <div id="modal-boom" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel boom-card">
+      <div class="boom-burst">💥 嘭！！</div>
+      <div id="boom-puppet-wrap" class="boom-puppet"></div>
+      <h3 id="boom-title">有人爆掉了！</h3>
+      <p id="boom-desc" class="modal-desc"></p>
+      <button id="btn-close-boom" class="btn btn-primary">哈哈哈 知道了</button>
+    </div>
+  </div>
+
+  <!-- Round Finished / Victory Modal -->
+  <div id="modal-finish" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel finish-card">
+      <div class="finish-crown" id="finish-icon">🎉</div>
+      <h2 id="finish-title">本局结束！</h2>
+      <p id="finish-subtitle" class="modal-desc"></p>
+
+      <div class="reveal-box">
+        <div class="reveal-title">🃏 全员额头卡牌大揭秘</div>
+        <div id="finish-reveal-list" class="reveal-list"></div>
+      </div>
+
+      <div id="finish-host-actions" class="modal-actions stack">
+        <button id="btn-play-again" class="btn btn-primary btn-lg">🔄 再来一局</button>
+        <button id="btn-finish-lobby" class="btn btn-outline">🏠 返回大厅换卡包</button>
+      </div>
+      <p id="finish-guest-wait" class="wait-note hidden">⏳ 等待房主开启下一局...</p>
+    </div>
+  </div>
+
+  <!-- Inspect Forehead Card Modal -->
+  <div id="modal-inspect" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel inspect-card">
+      <div class="inspect-owner" id="inspect-owner">TA 额头上贴着</div>
+      <div class="inspect-big-card">
+        <div class="inspect-emoji" id="inspect-emoji">🐼</div>
+        <div class="inspect-name" id="inspect-name">大熊猫</div>
+        <div class="inspect-hint" id="inspect-hint">提示：黑白配色</div>
+      </div>
+      <button id="btn-close-inspect" class="btn btn-primary">关闭</button>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel rules-card">
+      <h3>📖 怎么玩《贴我头上》</h3>
+      <ol class="rules-list">
+        <li><strong>贴上神秘牌</strong>：开局后每人额头上会贴一张卡，<strong>别人全看得见，只有你自己看不见</strong>。</li>
+        <li><strong>开麦问「是/否」题</strong>：建议和朋友连着微信/QQ语音，轮流大声提问（例如：“我是活的吗？”、“我能吃吗？”）。</li>
+        <li><strong>24宫格翻牌排雷</strong>：根据大家的回答，点击下方不可能的卡牌将其翻倒排除，缩小范围！</li>
+        <li><strong>大胆猜词</strong>：觉得稳了就点<strong>「🎯 我要猜词」</strong>！猜中直接获胜；猜错的话，毛毡玩偶就会<strong>💥 嘭地爆掉</strong>出局！</li>
+      </ol>
+      <button id="btn-close-rules" class="btn btn-primary">明白啦！</button>
+    </div>
+  </div>
+
+  <!-- PWA Install Tip Modal -->
+  <div id="modal-pwa" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card felt-panel rules-card">
+      <h3>📲 像原生 App 一样使用</h3>
+      <div class="pwa-steps">
+        <p><strong>🍎 iPhone / iPad (Safari)：</strong><br/>点击底部中间的「分享」按钮 ⬆️ → 往下滑选择「添加到主屏幕」，就能获得桌面图标和全屏体验！</p>
+        <p><strong>🤖 安卓手机 (Chrome / Edge / 夸克)：</strong><br/>点击浏览器菜单 ⋮ → 选择「添加到主屏幕」或「安装应用」。</p>
+        <p><strong>💬 微信内打开：</strong><br/>建议点右上角 ⋯ 选择「在默认浏览器中打开」，屏幕更大、后台切回不断连！</p>
+      </div>
+      <button id="btn-close-pwa" class="btn btn-primary">好的</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

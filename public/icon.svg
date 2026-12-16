@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#52321f"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#e8c391" stroke-width="10" stroke-dasharray="22 14" opacity="0.55"/>
+  <!-- Bear Felt Puppet -->
+  <circle cx="152" cy="196" r="52" fill="#c9844c"/>
+  <circle cx="152" cy="196" r="28" fill="#eec59d"/>
+  <circle cx="360" cy="196" r="52" fill="#c9844c"/>
+  <circle cx="360" cy="196" r="28" fill="#eec59d"/>
+  <ellipse cx="256" cy="316" rx="146" ry="134" fill="#d9945a"/>
+  <ellipse cx="256" cy="356" rx="68" ry="52" fill="#f6dec3"/>
+  <!-- Button Eyes -->
+  <circle cx="196" cy="304" r="20" fill="#2d1b12"/>
+  <circle cx="189" cy="297" r="6" fill="#fff"/>
+  <circle cx="316" cy="304" r="20" fill="#2d1b12"/>
+  <circle cx="309" cy="297" r="6" fill="#fff"/>
+  <!-- Rosy Cheeks -->
+  <ellipse cx="156" cy="340" rx="22" ry="13" fill="#e97e73" opacity="0.55"/>
+  <ellipse cx="356" cy="340" rx="22" ry="13" fill="#e97e73" opacity="0.55"/>
+  <!-- Nose & Smile -->
+  <ellipse cx="256" cy="336" rx="18" ry="13" fill="#4b2a19"/>
+  <path d="M 232 362 Q 256 382 280 362" fill="none" stroke="#4b2a19" stroke-width="8" stroke-linecap="round"/>
+  <!-- Forehead Mystery Card -->
+  <g transform="translate(256, 178) rotate(-6)">
+    <rect x="-86" y="-58" width="172" height="116" rx="20" fill="#fdf6e7" stroke="#c79557" stroke-width="8"/>
+    <rect x="-74" y="-46" width="148" height="92" rx="12" fill="none" stroke="#e4c291" stroke-width="4" stroke-dasharray="10 7"/>
+    <text x="0" y="24" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="72" fill="#d95d39">?</text>
+  </g>
+</svg>
