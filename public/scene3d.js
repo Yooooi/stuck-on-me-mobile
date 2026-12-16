@@ -1,22 +1,28 @@
 /**
- * Stuck On Me 3D — Three.js Cozy Country Cottage, 3D Felt Puppets & Physical Hinged 24-Card Rack
+ * Stuck On Me 3D — Faithful Three.js Recreation
+ * Olive-green country cottage, sunlit hills window, fireplace, Mochi the sleeping cat,
+ * octagonal walnut round table, red-and-white rotating turn arrow & popcorn bowl,
+ * 8 official Muppet-jaw felt puppets with taped forehead cards & 3-balloon lives,
+ * walnut stepped 24-card board with brass hinge rods & drag-swipe knock-down,
+ * Party Meter room upgrades (streamers, disco ball, cake) & red-lit cotton burst!
  */
 window.StuckOnMe3D = (() => {
   'use strict';
 
+  // Official 8 Stuck On Me puppet presets (exact palette from game)
   const AVATAR_SPECS = {
-    bear:    { name: '小熊', main: 0xd48d53, ear: 0xb26d39, inner: 0xf4caa0, belly: 0xfae4c8, scarf: 0xc94f3d },
-    bunny:   { name: '兔兔', main: 0xf6ede0, ear: 0xe3d2bc, inner: 0xf3aeb9, belly: 0xfffaf3, scarf: 0xe27d96 },
-    cat:     { name: '橘猫', main: 0xf09b4e, ear: 0xd47d2f, inner: 0xffd2a8, belly: 0xfff0dc, scarf: 0x4f8c6c },
-    fox:     { name: '狐狸', main: 0xde6638, ear: 0x4a2a1e, inner: 0xfad7bc, belly: 0xfff4e8, scarf: 0x3b6e8c },
-    frog:    { name: '蛙蛙', main: 0x76b365, ear: 0x578f48, inner: 0xbbe1b0, belly: 0xe0f3d4, scarf: 0xe59d34 },
-    shiba:   { name: '柴犬', main: 0xe3a854, ear: 0xbc8130, inner: 0xfbe2ba, belly: 0xfff6e5, scarf: 0xd44d3e },
-    penguin: { name: '企鹅', main: 0x4f6d8c, ear: 0x364f69, inner: 0x9bb5d0, belly: 0xf5f9ff, scarf: 0xd95645 },
-    sheep:   { name: '小羊', main: 0xf0e9de, ear: 0xc6b5a2, inner: 0xe7c6b6, belly: 0xfffdf9, scarf: 0x7e68ad }
+    gumdrop:  { name: '软糖 Gumdrop',  skin: 0xab8cd7, top: 0xdaab37, hair: 0x4b2e5e, style: 'bun' },
+    button:   { name: '纽扣 Button',   skin: 0xf0e3cd, top: 0x3b8d8b, hair: 0x5c3a24, style: 'bob' },
+    pretzel:  { name: '椒盐 Pretzel',  skin: 0xdab68b, top: 0x278d8b, hair: 0xc94d38, style: 'beanie' },
+    pine:     { name: '小松 Pine',     skin: 0xf3c49d, top: 0xc63d2b, hair: 0x4d331f, style: 'curls' },
+    tomato:   { name: '小番茄 Tomato', skin: 0xe23f22, top: 0x4e6b8b, hair: 0x459236, style: 'tomato' },
+    chestnut: { name: '板栗 Chestnut', skin: 0x7b482f, top: 0xeae0cb, hair: 0x2a1810, style: 'glasses' },
+    hazel:    { name: '榛子 Hazel',    skin: 0xe49c9c, top: 0xe3ab38, hair: 0x6e3b28, style: 'pigtails' },
+    caramel:  { name: '焦糖 Caramel',  skin: 0xcb8b49, top: 0x7f9e6a, hair: 0x3f2414, style: 'tuft' }
   };
 
   // ==================== PROCEDURAL TEXTURES ====================
-  function createWoodTexture(baseHex = '#8b5734', grainHex = '#663c20', planks = true) {
+  function createWoodTexture(baseHex = '#52301b', grainHex = '#331a0c', planks = true) {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
@@ -24,10 +30,9 @@ window.StuckOnMe3D = (() => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle organic wood grain lines
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 180; i++) {
       ctx.strokeStyle = grainHex;
-      ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+      ctx.globalAlpha = 0.1 + Math.random() * 0.16;
       ctx.lineWidth = 1 + Math.random() * 2.5;
       const y = Math.random() * 512;
       ctx.beginPath();
@@ -38,7 +43,7 @@ window.StuckOnMe3D = (() => {
     ctx.globalAlpha = 1;
 
     if (planks) {
-      ctx.strokeStyle = 'rgba(42, 20, 8, 0.35)';
+      ctx.strokeStyle = 'rgba(24, 10, 4, 0.42)';
       ctx.lineWidth = 3;
       for (let y = 64; y < 512; y += 64) {
         ctx.beginPath();
@@ -47,10 +52,39 @@ window.StuckOnMe3D = (() => {
         ctx.stroke();
       }
     }
-
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createOliveWallpaperTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#5e6a47';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle dark-olive vertical stripes
+    ctx.fillStyle = 'rgba(46, 56, 32, 0.35)';
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillRect(x, 0, 12, 256);
+    }
+    // Delicate cottage floral diamonds
+    ctx.fillStyle = 'rgba(182, 194, 140, 0.2)';
+    for (let y = 16; y < 256; y += 48) {
+      for (let x = 22; x < 256; x += 32) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(12, 3);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -62,21 +96,19 @@ window.StuckOnMe3D = (() => {
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, 256, 256);
-
-    for (let i = 0; i < 4200; i++) {
-      const v = 90 + Math.floor(Math.random() * 85);
+    for (let i = 0; i < 4500; i++) {
+      const v = 88 + Math.floor(Math.random() * 88);
       ctx.strokeStyle = `rgb(${v},${v},${v})`;
-      ctx.lineWidth = 0.8 + Math.random() * 0.9;
+      ctx.lineWidth = 0.9;
       const x = Math.random() * 256;
       const y = Math.random() * 256;
       const a = Math.random() * Math.PI * 2;
-      const len = 3 + Math.random() * 7;
+      const len = 3 + Math.random() * 6;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
       ctx.stroke();
     }
-
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -84,73 +116,140 @@ window.StuckOnMe3D = (() => {
     return tex;
   }
 
-  function createRugTexture() {
+  function createDaylightWindowTexture() {
+    // Official Stuck On Me sunlit rolling green hills & warm golden sky!
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
-    const cx = 256, cy = 256;
-    const rings = ['#8a4b32', '#c88c52', '#5d7a5b', '#e6cba0', '#9d563c', '#6e4730', '#d4a36a'];
-    for (let r = 250; r > 0; r -= 18) {
+    const sky = ctx.createLinearGradient(0, 0, 0, 340);
+    sky.addColorStop(0, '#7cc0eb');
+    sky.addColorStop(0.65, '#bfe2f2');
+    sky.addColorStop(1, '#ffebba');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Soft puffy clouds
+    ctx.fillStyle = 'rgba(255, 252, 240, 0.88)';
+    [[110, 120, 46], [150, 112, 38], [360, 155, 50], [405, 162, 36]].forEach(([x, y, r]) => {
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = rings[Math.floor(r / 18) % rings.length];
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(40, 20, 10, 0.25)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
+    });
+
+    // Distant sunlit hills
+    ctx.fillStyle = '#89b36b';
+    ctx.beginPath();
+    ctx.moveTo(0, 512);
+    ctx.lineTo(0, 340);
+    ctx.quadraticCurveTo(140, 265, 290, 330);
+    ctx.quadraticCurveTo(420, 280, 512, 325);
+    ctx.lineTo(512, 512);
+    ctx.closePath();
+    ctx.fill();
+
+    // Closer lush green hill + cozy stylized trees
+    ctx.fillStyle = '#5e8e48';
+    ctx.beginPath();
+    ctx.moveTo(0, 512);
+    ctx.lineTo(0, 395);
+    ctx.quadraticCurveTo(220, 340, 512, 405);
+    ctx.lineTo(512, 512);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#426b32';
+    [[90, 365, 34], [130, 375, 26], [390, 372, 38]].forEach(([x, y, r]) => {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
-  function createWindowSkyTexture() {
+  function createClockTexture() {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#121d38');
-    grad.addColorStop(0.65, '#253963');
-    grad.addColorStop(1, '#4b4c73');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#f8f0dc';
+    ctx.beginPath();
+    ctx.arc(128, 128, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b2416';
+    ctx.lineWidth = 14;
+    ctx.stroke();
 
-    // Stars
-    ctx.fillStyle = '#fff5d1';
-    for (let i = 0; i < 42; i++) {
-      ctx.globalAlpha = 0.4 + Math.random() * 0.6;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.strokeStyle = '#2d1c12';
+      ctx.lineWidth = i % 3 === 0 ? 6 : 3;
       ctx.beginPath();
-      ctx.arc(Math.random() * 256, Math.random() * 190, 1 + Math.random() * 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(128 + Math.cos(a) * 86, 128 + Math.sin(a) * 86);
+      ctx.lineTo(128 + Math.cos(a) * 102, 128 + Math.sin(a) * 102);
+      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-
-    // Warm crescent moon
-    ctx.fillStyle = '#ffe9a8';
+    // Clock hands
+    ctx.strokeStyle = '#1f140d';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(185, 68, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1b2b4f';
-    ctx.beginPath();
-    ctx.arc(196, 62, 22, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Distant pine hills silhouette
-    ctx.fillStyle = '#172338';
-    ctx.beginPath();
-    ctx.moveTo(0, 256);
-    ctx.lineTo(0, 210);
-    ctx.quadraticCurveTo(64, 175, 128, 205);
-    ctx.quadraticCurveTo(192, 170, 256, 200);
-    ctx.lineTo(256, 256);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(128, 128);
+    ctx.lineTo(128, 64);
+    ctx.moveTo(128, 128);
+    ctx.lineTo(178, 148);
+    ctx.stroke();
 
     const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createDoilyTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.fillStyle = '#f7eed9';
+    ctx.beginPath();
+    ctx.arc(256, 256, 224, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Scalloped lace edge
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(256 + Math.cos(a) * 226, 256 + Math.sin(a) * 226, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(180, 150, 110, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.arc(256, 256, 195, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createPopcornBowlTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillStyle = (x / 32) % 2 === 0 ? '#cf3f2e' : '#faf2df';
+      ctx.fillRect(x, 0, 32, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -173,92 +272,81 @@ window.StuckOnMe3D = (() => {
     const ctx = c.getContext('2d');
 
     if (isBack) {
-      // Flipped-down walnut felt back with faint crossed-out name so player can undo easily
-      ctx.fillStyle = '#5a3a26';
+      // Official Stuck On Me kraft-tan card back stamped with dark '?'
+      ctx.fillStyle = '#9c7853';
       ctx.fillRect(0, 0, 320, 400);
-      drawRoundedRect(ctx, 14, 14, 292, 372, 24);
-      ctx.fillStyle = '#6c4730';
+      drawRoundedRect(ctx, 12, 12, 296, 376, 22);
+      ctx.fillStyle = '#c49d71';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(235, 194, 143, 0.35)';
+      drawRoundedRect(ctx, 22, 22, 276, 356, 16);
+      ctx.strokeStyle = 'rgba(72, 44, 22, 0.45)';
       ctx.lineWidth = 6;
-      ctx.setLineDash([14, 10]);
+      ctx.setLineDash([12, 8]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Big subtle X
-      ctx.strokeStyle = 'rgba(232, 140, 110, 0.45)';
-      ctx.lineWidth = 14;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(95, 115);
-      ctx.lineTo(225, 245);
-      ctx.moveTo(225, 115);
-      ctx.lineTo(95, 245);
-      ctx.stroke();
-
-      if (card) {
-        ctx.fillStyle = 'rgba(244, 217, 185, 0.82)';
-        ctx.font = 'bold 36px "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(card.name, 160, 322);
-      }
-    } else if (isMystery) {
-      ctx.fillStyle = '#e5a95c';
-      ctx.fillRect(0, 0, 320, 400);
-      drawRoundedRect(ctx, 12, 12, 296, 376, 26);
-      ctx.fillStyle = '#fff9ec';
-      ctx.fill();
-      ctx.strokeStyle = '#d96b38';
-      ctx.lineWidth = 10;
-      ctx.setLineDash([18, 12]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = '#d64c24';
-      ctx.font = '900 185px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(54, 32, 15, 0.72)';
+      ctx.font = '900 156px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', 160, 178);
 
-      ctx.fillStyle = '#4a2610';
-      ctx.font = '900 38px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText('猜猜我是谁', 160, 326);
-    } else {
-      // Crisp high-contrast cream card
-      ctx.fillStyle = isGold ? '#ffbe2e' : '#c99756';
+      if (card) {
+        ctx.fillStyle = 'rgba(54, 32, 15, 0.78)';
+        ctx.font = '800 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(card.name, 160, 328);
+      }
+    } else if (isMystery) {
+      ctx.fillStyle = '#d4a66a';
       ctx.fillRect(0, 0, 320, 400);
-
-      drawRoundedRect(ctx, 12, 12, 296, 376, 24);
-      ctx.fillStyle = isGold ? '#fff9e0' : '#fffdf7';
+      drawRoundedRect(ctx, 10, 10, 300, 380, 22);
+      ctx.fillStyle = '#faf3e3';
       ctx.fill();
-
-      // Inner stitch border
-      drawRoundedRect(ctx, 22, 22, 276, 356, 18);
-      ctx.strokeStyle = isGold ? '#dc850b' : 'rgba(170, 114, 56, 0.65)';
-      ctx.lineWidth = isGold ? 8 : 5;
-      ctx.setLineDash([14, 9]);
+      drawRoundedRect(ctx, 22, 22, 276, 356, 16);
+      ctx.strokeStyle = '#d65d35';
+      ctx.lineWidth = 9;
+      ctx.setLineDash([16, 10]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Soft warm circle behind emoji
-      ctx.beginPath();
-      ctx.arc(160, 152, 88, 0, Math.PI * 2);
-      ctx.fillStyle = isGold ? 'rgba(255, 194, 54, 0.3)' : 'rgba(232, 188, 130, 0.26)';
-      ctx.fill();
-
-      // Emoji
-      ctx.font = '130px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.fillStyle = '#d64c24';
+      ctx.font = '900 184px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(card.emoji || '🃏', 160, 158);
+      ctx.fillText('?', 160, 178);
 
-      // Card Name Banner (high contrast dark espresso ink)
+      ctx.fillStyle = '#3b2110';
+      ctx.font = '900 36px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('猜猜我是谁', 160, 330);
+    } else {
+      // Official Stuck On Me storybook-illustration card style: crisp cream border, pale square art frame, bold dark label
+      ctx.fillStyle = isGold ? '#f7b92c' : '#d2b48c';
+      ctx.fillRect(0, 0, 320, 400);
+
+      drawRoundedRect(ctx, 10, 10, 300, 380, 22);
+      ctx.fillStyle = isGold ? '#fff8d9' : '#fbf6ea';
+      ctx.fill();
+
+      // Pale illustration square frame
+      drawRoundedRect(ctx, 28, 28, 264, 240, 16);
+      ctx.fillStyle = isGold ? '#ffefc0' : '#efe7d5';
+      ctx.fill();
+      ctx.strokeStyle = isGold ? '#e09112' : '#cbb99d';
+      ctx.lineWidth = isGold ? 6 : 3;
+      ctx.stroke();
+
+      // Vibrant Emoji / Illustration centered in square
+      ctx.font = '136px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(card.emoji || '🃏', 160, 152);
+
+      // Bold dark storybook label beneath
       const name = card.name || '';
-      const fontSize = name.length <= 3 ? (isForehead ? 64 : 60) : name.length === 4 ? 50 : 40;
-      ctx.fillStyle = '#221006';
+      const fontSize = name.length <= 3 ? (isForehead ? 62 : 58) : name.length === 4 ? 48 : 38;
+      ctx.fillStyle = '#23160d';
       ctx.font = `900 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-      ctx.fillText(name, 160, 314);
+      ctx.fillText(name, 160, 332);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -277,17 +365,17 @@ window.StuckOnMe3D = (() => {
       this.clock = new THREE.Clock();
       this.elapsed = 0;
 
-      // Materials & shared textures
-      this.woodTex = createWoodTexture('#8a5634', '#5b3319', true);
-      this.woodDarkTex = createWoodTexture('#5c361e', '#3a1f0f', true);
-      this.tableTopTex = createWoodTexture('#9b633c', '#6c3e20', false);
+      // Shared textures
+      this.walnutTex = createWoodTexture('#4e2e1a', '#2c160a', false);
+      this.woodPlankTex = createWoodTexture('#5e3921', '#381e0e', true);
+      this.wallpaperTex = createOliveWallpaperTexture();
       this.feltBump = createFeltBumpTexture();
       this.cardTexCache = new Map();
 
-      // Core Three.js objects
+      // Scene & Renderer
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x24140c);
-      this.scene.fog = new THREE.FogExp2(0x28170e, 0.042);
+      this.scene.background = new THREE.Color(0x2e2318);
+      this.scene.fog = new THREE.FogExp2(0x302418, 0.028);
 
       this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
       this.renderer = new THREE.WebGLRenderer({
@@ -301,56 +389,67 @@ window.StuckOnMe3D = (() => {
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.15;
+      this.renderer.toneMappingExposure = 1.18;
 
       // Camera control state
-      this.cameraMode = 'home'; // home | lobby | table | board
-      this.cameraPosTarget = new THREE.Vector3(0, 3.3, 4.4);
-      this.cameraLookTarget = new THREE.Vector3(0, 2.0, 0);
-      this.currentLook = new THREE.Vector3(0, 2.0, 0);
-      this.panYawOffset = 0;     // user horizontal look offset (-0.65 .. 0.65)
-      this.panPitchOffset = 0;   // subtle vertical look offset
+      this.cameraMode = 'home'; // home | lobby | table | board | self
+      this.cameraPosTarget = new THREE.Vector3(0, 3.2, 3.4);
+      this.cameraLookTarget = new THREE.Vector3(0, 2.1, -2.0);
+      this.currentLook = new THREE.Vector3(0, 2.1, -2.0);
+      this.panYawOffset = 0;
+      this.panPitchOffset = 0;
+      this.zoomOffset = 0;
       this.shakeTime = 0;
       this.shakeIntensity = 0;
+      this.redMoodTimer = 0; // Dramatic red lighting shift on wrong guess!
+      this.lampOn = true;
 
-      // Pointer drag & tap detection
+      // Pointer / Drag / Swipe-Knock detection
       this.raycaster = new THREE.Raycaster();
       this.pointerDown = false;
       this.pointerMoved = false;
       this.pointerStart = { x: 0, y: 0 };
       this.lastPointer = { x: 0, y: 0 };
+      this.lastTapTime = 0;
+      this.isSwipingBoard = false;
+      this.swipeTargetElim = true;
+      this.swipedCardIds = new Set();
 
-      // Dynamic scene registries
+      // Registries
       this.puppetsGroup = new THREE.Group();
       this.scene.add(this.puppetsGroup);
-      this.puppetEntries = new Map(); // playerId -> { group, headGroup, leftArm, rightArm, ... }
+      this.puppetEntries = new Map();
       this.homePuppetEntry = null;
+      this.selfPuppetEntry = null;
 
       this.rackGroup = new THREE.Group();
       this.scene.add(this.rackGroup);
-      this.cardTiles = []; // { card, pivot, mesh, frontMat, backMat, targetRotX, eliminated, baseY }
+      this.cardTiles = [];
       this.currentBoardCardsKey = '';
+      this.lastBoardCards = [];
+      this.lastEliminatedIds = [];
       this.guessMode = false;
       this.onlyShowAlive = false;
 
-      // Particle pools
+      // Particles & Party Props
       this.fxParticles = [];
       this.fxGroup = new THREE.Group();
       this.scene.add(this.fxGroup);
+      this.partyLevel = 0;
 
-      // Spotlight tracking active speaker
-      this.turnSpotlight = null;
+      // Turn arrow & Spotlight
+      this.turnArrowTargetAngle = Math.PI;
       this.turnSpotlightTarget = new THREE.Object3D();
       this.scene.add(this.turnSpotlightTarget);
 
-      // Current room mirror
       this.lastPhase = 'home';
       this.activeTurnId = null;
       this.myPlayerId = null;
 
       this.buildLights();
       this.buildCottage();
-      this.buildHomePreviewPuppet('bear');
+      this.buildPartyDecorations();
+      this.buildHomePreviewPuppet('gumdrop');
       this.bindInput();
       this.handleResize();
 
@@ -358,558 +457,785 @@ window.StuckOnMe3D = (() => {
       this.animate();
     }
 
-    // ==================== LIGHTS & COZY COTTAGE ====================
+    // ==================== LIGHTING RIG (GOLDEN DAYLIGHT + DRAMATIC RED BURST) ====================
     buildLights() {
-      const hemi = new THREE.HemisphereLight(0xffe6c2, 0x5c3620, 0.78);
-      this.scene.add(hemi);
+      // Warm cozy golden-hour ambient
+      this.hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x5c3c24, 0.88);
+      this.scene.add(this.hemiLight);
 
-      // Warm hanging lamp point light (casts shadows onto wooden table)
-      const lampLight = new THREE.PointLight(0xffcb82, 1.55, 22, 1.4);
-      lampLight.position.set(0, 4.4, 0);
-      lampLight.castShadow = true;
-      lampLight.shadow.mapSize.set(1024, 1024);
-      lampLight.shadow.bias = -0.0008;
-      this.scene.add(lampLight);
-      this.lampLight = lampLight;
+      // Warm pendant lamp above table
+      this.lampLight = new THREE.PointLight(0xffcf87, 1.45, 22, 1.3);
+      this.lampLight.position.set(0, 4.4, 0);
+      this.lampLight.castShadow = true;
+      this.lampLight.shadow.mapSize.set(1024, 1024);
+      this.lampLight.shadow.bias = -0.0008;
+      this.scene.add(this.lampLight);
 
-      // Soft front fill so your 24-card tabletop rack is always super legible!
-      const frontFill = new THREE.DirectionalLight(0xffe9cc, 0.52);
-      frontFill.position.set(0.5, 4.2, 4.5);
+      // Golden-hour sunlight streaming in from the left cottage window!
+      this.sunLight = new THREE.DirectionalLight(0xffe4b3, 0.78);
+      this.sunLight.position.set(-6.5, 4.6, 1.5);
+      this.scene.add(this.sunLight);
+
+      // Soft front fill so your walnut card rack is always super legible
+      const frontFill = new THREE.DirectionalLight(0xfff2dc, 0.48);
+      frontFill.position.set(0.6, 4.2, 4.8);
       this.scene.add(frontFill);
 
-      // Cool moonlight rim from the back cottage window
-      const moonRim = new THREE.DirectionalLight(0x88b4ef, 0.42);
-      moonRim.position.set(0, 3.6, -6.5);
-      this.scene.add(moonRim);
-
-      // Active speaker spotlight
-      this.turnSpotlight = new THREE.SpotLight(0xffd778, 0, 12, Math.PI / 5.5, 0.55, 1.2);
-      this.turnSpotlight.position.set(0, 5.1, 0.3);
+      // Dynamic spotlight tracking active speaker (turns crimson red on wrong guess!)
+      this.turnSpotlight = new THREE.SpotLight(0xffd778, 0, 13, Math.PI / 5.2, 0.55, 1.1);
+      this.turnSpotlight.position.set(0, 5.2, 0.2);
       this.turnSpotlight.target = this.turnSpotlightTarget;
       this.scene.add(this.turnSpotlight);
+
+      // Dramatic Red Burst Ambient Light (off by default, flares on wrong guess!)
+      this.redBurstLight = new THREE.PointLight(0xff2e24, 0, 18, 1.2);
+      this.redBurstLight.position.set(0, 3.8, 0);
+      this.scene.add(this.redBurstLight);
     }
 
+    // ==================== FAITHFUL COUNTRY COTTAGE ENVIRONMENT ====================
     buildCottage() {
       const env = new THREE.Group();
       this.scene.add(env);
 
-      // 1. Wooden Floorboards
-      const floorTex = this.woodDarkTex.clone();
+      // 1. Warm Dark-Walnut Floorboards
+      const floorTex = this.woodPlankTex.clone();
       floorTex.needsUpdate = true;
       floorTex.repeat.set(6, 6);
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(11, 32),
-        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.75, metalness: 0.05 })
+        new THREE.CircleGeometry(11.5, 32),
+        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
       );
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       env.add(floor);
 
-      // 2. Woven Country Rag Rug
-      const rug = new THREE.Mesh(
-        new THREE.CircleGeometry(4.6, 40),
-        new THREE.MeshStandardMaterial({
-          map: createRugTexture(),
-          bumpMap: this.feltBump,
-          bumpScale: 0.03,
-          roughness: 0.95
-        })
+      // 2. Olive-Green Cottage Walls + Dark Walnut Wainscoting & Beams
+      const wallR = 8.2;
+      const upperWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(wallR, wallR, 7.2, 8, 1, true),
+        new THREE.MeshStandardMaterial({ map: this.wallpaperTex, roughness: 0.92, side: THREE.BackSide })
       );
-      rug.rotation.x = -Math.PI / 2;
-      rug.position.y = 0.015;
-      rug.receiveShadow = true;
-      env.add(rug);
-
-      // 3. Cozy Octagonal Cottage Walls (Cream Plaster + Oak Wainscoting)
-      const wallRadius = 8.4;
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6cfa9, roughness: 0.92, side: THREE.BackSide });
-      const upperWall = new THREE.Mesh(new THREE.CylinderGeometry(wallRadius, wallRadius, 7.2, 8, 1, true), wallMat);
       upperWall.position.y = 3.6;
       env.add(upperWall);
 
-      const wainscotTex = this.woodTex.clone();
+      const wainscotTex = this.woodPlankTex.clone();
       wainscotTex.needsUpdate = true;
-      wainscotTex.repeat.set(8, 1);
+      wainscotTex.repeat.set(10, 1);
       const wainscot = new THREE.Mesh(
-        new THREE.CylinderGeometry(wallRadius - 0.05, wallRadius - 0.05, 2.2, 8, 1, true),
-        new THREE.MeshStandardMaterial({ map: wainscotTex, roughness: 0.7, side: THREE.BackSide })
+        new THREE.CylinderGeometry(wallR - 0.05, wallR - 0.05, 2.05, 8, 1, true),
+        new THREE.MeshStandardMaterial({ map: wainscotTex, roughness: 0.68, side: THREE.BackSide })
       );
-      wainscot.position.y = 1.1;
+      wainscot.position.y = 1.02;
       env.add(wainscot);
 
-      // Timber corner posts & ceiling beams
-      const beamMat = new THREE.MeshStandardMaterial({ map: this.woodDarkTex, roughness: 0.75 });
+      const beamMat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.68 });
       for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 7.2, 0.32), beamMat);
-        post.position.set(Math.sin(angle) * (wallRadius - 0.15), 3.6, Math.cos(angle) * (wallRadius - 0.15));
-        post.rotation.y = angle;
+        post.position.set(Math.sin(a) * (wallR - 0.16), 3.6, Math.cos(a) * (wallR - 0.16));
+        post.rotation.y = a;
         env.add(post);
       }
 
-      // 4. Starry Moonlit Window directly behind the table (-Z wall)
-      const winGroup = new THREE.Group();
-      winGroup.position.set(0, 3.65, -7.65);
-      const skyPane = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.2, 2.3),
-        new THREE.MeshBasicMaterial({ map: createWindowSkyTexture() })
-      );
-      winGroup.add(skyPane);
-
-      const frameMat = new THREE.MeshStandardMaterial({ map: this.woodDarkTex, roughness: 0.65 });
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.18, 0.2), frameMat);
-      topBar.position.y = 1.18;
-      const botBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 0.28), frameMat);
-      botBar.position.y = -1.18;
-      const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.2), frameMat);
-      leftBar.position.x = -1.64;
-      const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.2), frameMat);
-      rightBar.position.x = 1.64;
-      const midV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 0.12), frameMat);
-      const midH = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.12), frameMat);
-      winGroup.add(topBar, botBar, leftBar, rightBar, midV, midH);
-
-      // Cozy terracotta curtains flanking window
-      const curtainMat = new THREE.MeshStandardMaterial({ color: 0xb9533d, bumpMap: this.feltBump, bumpScale: 0.02, roughness: 0.9 });
-      [-1.85, 1.85].forEach((cx) => {
-        const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.75, 10), curtainMat);
-        curtain.position.set(cx, -0.02, 0.16);
-        winGroup.add(curtain);
+      // Exposed Ceiling Rafters
+      [-2.2, 0, 2.2].forEach((z) => {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(15, 0.26, 0.28), beamMat);
+        rafter.position.set(0, 6.2, z);
+        env.add(rafter);
       });
-      env.add(winGroup);
 
-      // 5. Hanging Pendant Lamp over Table Center
+      // 3. CENTER-BACK STONE/PLASTER FIREPLACE CHIMNEY (-Z wall, exact Stuck On Me landmark!)
+      const fpGroup = new THREE.Group();
+      fpGroup.position.set(0, 0, -7.25);
+      const plasterMat = new THREE.MeshStandardMaterial({ color: 0xe6dac2, roughness: 0.9 });
+      const chimneyLower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.85), plasterMat);
+      chimneyLower.position.y = 1.2;
+      const chimneyUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.32, 4.2, 4), plasterMat);
+      chimneyUpper.rotation.y = Math.PI / 4;
+      chimneyUpper.position.y = 4.4;
+      const hearthHole = new THREE.Mesh(
+        new THREE.BoxGeometry(1.3, 1.2, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0x241610, roughness: 0.95 })
+      );
+      hearthHole.position.set(0, 0.65, 0.38);
+      // Warm glowing embers in fireplace
+      const ember = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff7b29 })
+      );
+      ember.scale.set(1.5, 0.6, 0.6);
+      ember.position.set(0, 0.28, 0.42);
+      const mantel = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.18, 1.05), beamMat);
+      mantel.position.set(0, 2.42, 0.08);
+      // Framed picture & ceramic vase on mantel
+      const picFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.72, 0.08), beamMat);
+      picFrame.position.set(0, 2.95, 0.38);
+      const picArt = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.76, 0.58),
+        new THREE.MeshBasicMaterial({ color: 0x89b36b })
+      );
+      picArt.position.set(0, 2.95, 0.43);
+      const vase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.14, 0.36, 12),
+        new THREE.MeshStandardMaterial({ color: 0xc9553d, roughness: 0.4 })
+      );
+      vase.position.set(-0.92, 2.68, 0.35);
+      fpGroup.add(chimneyLower, chimneyUpper, hearthHole, ember, mantel, picFrame, picArt, vase);
+      env.add(fpGroup);
+
+      // 4. ROUND CREAM WALL CLOCK (right of fireplace)
+      const clockMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.46, 0.08, 24),
+        new THREE.MeshStandardMaterial({ map: createClockTexture(), roughness: 0.5 })
+      );
+      clockMesh.rotation.x = Math.PI / 2;
+      clockMesh.position.set(2.45, 3.85, -7.2);
+      env.add(clockMesh);
+
+      // 5. DARK PANELED WOODEN DOOR (left of fireplace)
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.55, 3.4, 0.12), beamMat);
+      door.position.set(-2.55, 1.7, -7.15);
+      const knob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe6b44c, metalness: 0.8, roughness: 0.25 })
+      );
+      knob.position.set(-2.0, 1.55, -7.04);
+      env.add(door, knob);
+
+      // 6. SUNLIT LEFT WINDOW OVERLOOKING GREEN HILLS + MUSTARD SOFA + RECORD PLAYER!
+      const sunWin = new THREE.Group();
+      sunWin.position.set(-7.1, 3.55, -1.6);
+      sunWin.rotation.y = Math.PI / 2;
+      const pane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 2.2),
+        new THREE.MeshBasicMaterial({ map: createDaylightWindowTexture() })
+      );
+      sunWin.add(pane);
+      const fTop = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.18, 0.2), beamMat); fTop.position.y = 1.15;
+      const fBot = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 0.26), beamMat); fBot.position.y = -1.15;
+      const fL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.3, 0.2), beamMat); fL.position.x = -1.62;
+      const fR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.3, 0.2), beamMat); fR.position.x = 1.62;
+      const fV = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.12), beamMat);
+      const fH = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.09, 0.12), beamMat);
+      sunWin.add(fTop, fBot, fL, fR, fV, fH);
+      env.add(sunWin);
+
+      // Mustard-Yellow Plush Sofa below window
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0xdca537, bumpMap: this.feltBump, bumpScale: 0.02, roughness: 0.9 });
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 2.6), sofaMat);
+      sofaBase.position.set(-6.1, 0.42, -1.6);
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 2.6), sofaMat);
+      sofaBack.position.set(-6.5, 0.98, -1.6);
+      env.add(sofaBase, sofaBack);
+
+      // Interactive Record Player on right sideboard (tap to toggle cozy cabin BGM!)
+      const sideboard = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 2.2), beamMat);
+      sideboard.position.set(5.9, 0.7, -2.5);
+      env.add(sideboard);
+
+      this.recordPlayerGroup = new THREE.Group();
+      this.recordPlayerGroup.position.set(5.85, 1.48, -2.5);
+      const rpBox = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.75), new THREE.MeshStandardMaterial({ color: 0xb8523b, roughness: 0.5 }));
+      const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.3 }));
+      vinyl.position.y = 0.09;
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.025, 14), new THREE.MeshStandardMaterial({ color: 0xe8a82e }));
+      label.position.y = 0.095;
+      this.recordPlayerGroup.add(rpBox, vinyl, label);
+      this.recordPlayerGroup.traverse((o) => { o.userData.toy = 'record_player'; });
+      this.vinylMesh = vinyl;
+      env.add(this.recordPlayerGroup);
+
+      // 7. MOCHI THE SLEEPING CAT ON BURGUNDY ARMCHAIR (Right-back behind table — CLICKABLE TO PET!)
+      this.mochiGroup = new THREE.Group();
+      this.mochiGroup.position.set(3.55, 0, -4.45);
+      this.mochiGroup.rotation.y = -0.58;
+
+      const chairMat = new THREE.MeshStandardMaterial({ color: 0x7d2932, bumpMap: this.feltBump, bumpScale: 0.025, roughness: 0.92 });
+      const armSeat = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.55, 1.15), chairMat);
+      armSeat.position.y = 0.45;
+      const armBack = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.15, 0.28), chairMat);
+      armBack.position.set(0, 1.05, -0.45);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 1.1), chairMat); armL.position.set(-0.56, 0.78, 0);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 1.1), chairMat); armR.position.set(0.56, 0.78, 0);
+      this.mochiGroup.add(armSeat, armBack, armL, armR);
+
+      // Mochi curled-up dark-grey cat body
+      this.mochiCat = new THREE.Group();
+      this.mochiCat.position.set(0, 0.86, 0.05);
+      const catMat = new THREE.MeshStandardMaterial({ color: 0x454952, bumpMap: this.feltBump, bumpScale: 0.02, roughness: 0.9 });
+      const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), catMat);
+      catBody.scale.set(1.25, 0.72, 1.0);
+      const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), catMat);
+      catHead.position.set(0.24, 0.08, 0.16);
+      [-1, 1].forEach((s) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 4), catMat);
+        ear.position.set(0.24 + s * 0.11, 0.27, 0.16);
+        this.mochiCat.add(ear);
+      });
+      const catTail = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 8, 16, Math.PI * 1.1), catMat);
+      catTail.rotation.x = Math.PI / 2;
+      catTail.position.set(-0.08, -0.05, 0.16);
+
+      // Tiny Golden Crown on Mochi (only shown if nobody solved a round!)
+      this.mochiCrown = this.createCrownMesh(0.55);
+      this.mochiCrown.position.set(0.24, 0.36, 0.16);
+      this.mochiCrown.visible = false;
+
+      this.mochiCat.add(catBody, catHead, catTail, this.mochiCrown);
+      this.mochiGroup.add(this.mochiCat);
+      this.mochiGroup.traverse((o) => { o.userData.toy = 'mochi'; });
+      env.add(this.mochiGroup);
+
+      // Floating Zzz badge for Mochi
+      this.mochiLabelEl = document.createElement('div');
+      this.mochiLabelEl.className = 'p3d-mochi-tag';
+      this.mochiLabelEl.innerHTML = '🐱 Mochi <span class="zzz">Zzz</span>';
+      this.overlayContainer.appendChild(this.mochiLabelEl);
+
+      // 8. HANGING METAL CONE PENDANT LAMP (clickable to toggle warm lamp!)
       this.lampGroup = new THREE.Group();
-      this.lampGroup.position.set(0, 6.05, -0.35);
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 8), new THREE.MeshStandardMaterial({ color: 0x2e1b10 }));
-      cord.position.y = -1.05;
+      this.lampGroup.position.set(0, 6.1, -0.2);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x261710 }));
+      cord.position.y = -1.0;
       const shade = new THREE.Mesh(
-        new THREE.ConeGeometry(0.75, 0.52, 20, 1, true),
-        new THREE.MeshStandardMaterial({
-          color: 0xf4d39e,
-          emissive: 0xffa845,
-          emissiveIntensity: 0.45,
-          roughness: 0.85,
-          side: THREE.DoubleSide
-        })
+        new THREE.ConeGeometry(0.76, 0.48, 22, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x3b4a3c, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide })
       );
-      shade.position.y = -2.18;
-      const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xfff2c9 })
+      shade.position.y = -2.14;
+      this.lampBulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.17, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfff0c2 })
       );
-      bulb.position.y = -2.32;
-      this.lampGroup.add(cord, shade, bulb);
+      this.lampBulb.position.y = -2.28;
+      this.lampGroup.add(cord, shade, this.lampBulb);
+      this.lampGroup.traverse((o) => { o.userData.toy = 'lamp'; });
       env.add(this.lampGroup);
 
-      // 6. THE ROUND WOODEN TABLE
+      // 9. THE OCTAGONAL-RIMMED DARK WALNUT ROUND TABLE
       const tableGroup = new THREE.Group();
-      this.tableRadius = 2.45;
+      this.tableRadius = 2.5;
       this.tableTopY = 1.52;
 
-      const tableMat = new THREE.MeshStandardMaterial({
-        map: this.tableTopTex,
-        roughness: 0.52,
-        metalness: 0.05
-      });
-      const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(this.tableRadius, this.tableRadius - 0.06, 0.16, 40), tableMat);
+      const walnutMat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.48, metalness: 0.06 });
+      // 8-sided (octagonal) walnut dining table matching official Steam screenshots!
+      const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(this.tableRadius, this.tableRadius - 0.07, 0.16, 8), walnutMat);
+      tableTop.rotation.y = Math.PI / 8;
       tableTop.position.y = this.tableTopY - 0.08;
       tableTop.castShadow = true;
       tableTop.receiveShadow = true;
       tableGroup.add(tableTop);
 
-      // Decorative table rim trim
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(this.tableRadius - 0.02, 0.055, 10, 48),
-        new THREE.MeshStandardMaterial({ map: this.woodDarkTex, roughness: 0.5 })
-      );
-      rim.rotation.x = Math.PI / 2;
-      rim.position.y = this.tableTopY - 0.04;
-      tableGroup.add(rim);
-
-      // Turned pedestal leg & 4 curved base feet
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.4, 16), beamMat);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.4, 16), beamMat);
       leg.position.y = 0.72;
-      leg.castShadow = true;
       tableGroup.add(leg);
-
       for (let i = 0; i < 4; i++) {
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 1.15), beamMat);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 1.2), beamMat);
         foot.position.y = 0.08;
         foot.rotation.y = (i * Math.PI) / 2;
         tableGroup.add(foot);
       }
 
-      // Cozy Table Centerpiece: Felt doily + Stacked Card Deck + Brass Desk Bell + Cocoa Mug
-      const coaster = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.68, 0.68, 0.02, 28),
-        new THREE.MeshStandardMaterial({ color: 0xc8553d, bumpMap: this.feltBump, bumpScale: 0.02, roughness: 0.95 })
+      // CENTERPIECE: Cream Lace Paper Doily
+      const doily = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.38, 1.38),
+        new THREE.MeshStandardMaterial({ map: createDoilyTexture(), transparent: true, roughness: 0.9 })
       );
-      coaster.position.set(0, this.tableTopY + 0.01, -0.08);
-      coaster.receiveShadow = true;
-      tableGroup.add(coaster);
+      doily.rotation.x = -Math.PI / 2;
+      doily.position.set(0, this.tableTopY + 0.008, -0.05);
+      doily.receiveShadow = true;
+      tableGroup.add(doily);
 
-      // Stacked Draw Deck in center
-      const deckStack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.14, 0.48),
-        new THREE.MeshStandardMaterial({ color: 0xf6ebd4, roughness: 0.8 })
-      );
-      deckStack.position.set(-0.18, this.tableTopY + 0.09, -0.14);
-      deckStack.rotation.y = 0.28;
-      deckStack.castShadow = true;
-      tableGroup.add(deckStack);
+      // 3D RED-AND-WHITE ROTATING TURN ARROW on the doily!
+      this.turnArrowGroup = new THREE.Group();
+      this.turnArrowGroup.position.set(0, this.tableTopY + 0.045, -0.05);
+      const arrowRed = new THREE.MeshStandardMaterial({ color: 0xd94132, roughness: 0.45 });
+      const arrowCream = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.55 });
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.48), arrowRed);
+      shaft.position.z = -0.05;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.32, 3), arrowRed);
+      head.rotation.x = Math.PI / 2;
+      head.position.z = 0.32;
+      const arrowStripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.12), arrowCream);
+      arrowStripe.position.z = -0.08;
+      this.turnArrowGroup.add(shaft, head, arrowStripe);
+      tableGroup.add(this.turnArrowGroup);
 
-      // Tiny Brass Bell
-      const bellBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.16, 0.04, 16),
-        new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.5 })
+      // RED-AND-WHITE STRIPED POPCORN BOWL filled with fluffy popcorn!
+      const popGroup = new THREE.Group();
+      popGroup.position.set(0.56, this.tableTopY, -0.18);
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.17, 0.24, 18),
+        new THREE.MeshStandardMaterial({ map: createPopcornBowlTexture(), roughness: 0.55 })
       );
-      bellBase.position.set(0.24, this.tableTopY + 0.04, -0.02);
-      const bellDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.125, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        new THREE.MeshStandardMaterial({ color: 0xe6b44c, roughness: 0.25, metalness: 0.78 })
+      bowl.position.y = 0.12;
+      bowl.castShadow = true;
+      popGroup.add(bowl);
+      const popMat = new THREE.MeshStandardMaterial({ color: 0xfff1be, roughness: 0.85 });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const r = (i % 3) * 0.065;
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.058 + (i % 2) * 0.014, 8, 8), popMat);
+        puff.position.set(Math.cos(a) * r, 0.24 + (i % 3) * 0.025, Math.sin(a) * r);
+        popGroup.add(puff);
+      }
+      tableGroup.add(popGroup);
+
+      // Ceramic Mug on left side of centerpiece
+      const mug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.095, 0.085, 0.17, 14),
+        new THREE.MeshStandardMaterial({ color: 0x355070, roughness: 0.35 })
       );
-      bellDome.position.set(0.24, this.tableTopY + 0.055, -0.02);
-      bellDome.castShadow = true;
-      const bellBtn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10),
-        new THREE.MeshStandardMaterial({ color: 0xffd773, roughness: 0.25, metalness: 0.8 })
-      );
-      bellBtn.position.set(0.24, this.tableTopY + 0.19, -0.02);
-      tableGroup.add(bellBase, bellDome, bellBtn);
+      mug.position.set(-0.62, this.tableTopY + 0.085, -0.22);
+      mug.castShadow = true;
+      tableGroup.add(mug);
 
       env.add(tableGroup);
 
-      // 7. Warm Drifting Dust Motes
-      const moteCount = 55;
-      const motePos = new Float32Array(moteCount * 3);
-      for (let i = 0; i < moteCount; i++) {
-        motePos[i * 3] = (Math.random() - 0.5) * 7.5;
-        motePos[i * 3 + 1] = 1.4 + Math.random() * 4.2;
-        motePos[i * 3 + 2] = (Math.random() - 0.5) * 7.5;
+      // Golden drifting dust motes in the sunlight
+      const motePos = new Float32Array(50 * 3);
+      for (let i = 0; i < 50; i++) {
+        motePos[i * 3] = (Math.random() - 0.5) * 8;
+        motePos[i * 3 + 1] = 1.5 + Math.random() * 4;
+        motePos[i * 3 + 2] = (Math.random() - 0.5) * 8;
       }
       const moteGeo = new THREE.BufferGeometry();
       moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
       this.dustMotes = new THREE.Points(
         moteGeo,
-        new THREE.PointsMaterial({ color: 0xffdf9e, size: 0.055, transparent: true, opacity: 0.5 })
+        new THREE.PointsMaterial({ color: 0xffe4a8, size: 0.05, transparent: true, opacity: 0.45 })
       );
       env.add(this.dustMotes);
     }
 
-    // ==================== 3D FELT PUPPET FACTORY ====================
-    createChairMesh() {
+    // ==================== PARTY METER 3D ROOM UPGRADES (0/3 → 3/3) ====================
+    buildPartyDecorations() {
+      // Level 1: Colorful Pennant Streamers strung across the ceiling!
+      this.partyStreamers = new THREE.Group();
+      this.partyStreamers.visible = false;
+      const flagColors = [0xe85d3f, 0xffca3a, 0x4ba373, 0x5d8fd9, 0xe27d96];
+      for (let s = 0; s < 2; s++) {
+        const zBase = s === 0 ? -2.8 : -0.6;
+        for (let i = 0; i < 11; i++) {
+          const t = i / 10 - 0.5;
+          const x = t * 7.6;
+          const sag = Math.cos(t * Math.PI) * -0.65;
+          const flag = new THREE.Mesh(
+            new THREE.ConeGeometry(0.18, 0.36, 3),
+            new THREE.MeshStandardMaterial({ color: flagColors[(i + s * 2) % flagColors.length], roughness: 0.85 })
+          );
+          flag.rotation.x = Math.PI;
+          flag.position.set(x, 5.25 + sag, zBase);
+          this.partyStreamers.add(flag);
+        }
+      }
+      this.scene.add(this.partyStreamers);
+
+      // Level 2: Spinning 3D Disco Ball!
+      this.partyDiscoBall = new THREE.Group();
+      this.partyDiscoBall.visible = false;
+      this.partyDiscoBall.position.set(-1.35, 4.45, -1.2);
+      const discoSphere = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.32, 1),
+        new THREE.MeshStandardMaterial({ color: 0xeef3ff, metalness: 0.92, roughness: 0.14, flatShading: true })
+      );
+      const discoCord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.8, 6), new THREE.MeshBasicMaterial({ color: 0x888888 }));
+      discoCord.position.y = 0.9;
+      this.discoLight = new THREE.PointLight(0xd2e4ff, 0.9, 10);
+      this.partyDiscoBall.add(discoSphere, discoCord, this.discoLight);
+      this.discoSphere = discoSphere;
+      this.scene.add(this.partyDiscoBall);
+
+      // Level 3: Party Cake with Candle on the Table!
+      this.partyCake = new THREE.Group();
+      this.partyCake.visible = false;
+      this.partyCake.position.set(-0.46, this.tableTopY, 0.22);
+      const cakeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 0.18, 18), new THREE.MeshStandardMaterial({ color: 0xf7b7c2, roughness: 0.8 }));
+      cakeBase.position.y = 0.09;
+      const cakeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 18), new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.7 }));
+      cakeTop.position.y = 0.19;
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x5ca4e6 }));
+      candle.position.y = 0.28;
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc83b }));
+      flame.scale.set(0.8, 1.5, 0.8);
+      flame.position.y = 0.39;
+      this.partyCake.add(cakeBase, cakeTop, candle, flame);
+      this.scene.add(this.partyCake);
+    }
+
+    setPartyLevel(level) {
+      this.partyLevel = level || 0;
+      this.partyStreamers.visible = this.partyLevel >= 1;
+      this.partyDiscoBall.visible = this.partyLevel >= 2;
+      this.partyCake.visible = this.partyLevel >= 3;
+    }
+
+    createCrownMesh(scale = 1) {
+      const crown = new THREE.Group();
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffca3a, roughness: 0.22, metalness: 0.82 });
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.19, 0.15, 12), goldMat);
+      crown.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), goldMat);
+        tip.position.set(Math.sin(a) * 0.19, 0.13, Math.cos(a) * 0.19);
+        crown.add(tip);
+      }
+      crown.scale.setScalar(scale);
+      return crown;
+    }
+
+    // ==================== 8 OFFICIAL FELT MUPPET PUPPETS ====================
+    createSpindleChairMesh() {
       const chair = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ map: this.woodDarkTex, roughness: 0.65 });
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.76), mat);
+      const mat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.6 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.78), mat);
       seat.position.y = 0.96;
       seat.castShadow = true;
       chair.add(seat);
 
-      // Backrest posts & slats
       [-0.36, 0.36].forEach((x) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.25, 8), mat);
-        post.position.set(x, 1.56, -0.34);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 1.32, 8), mat);
+        post.position.set(x, 1.6, -0.35);
         chair.add(post);
       });
-      [1.42, 1.78, 2.08].forEach((y) => {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.11, 0.05), mat);
-        slat.position.set(0, y, -0.34);
-        chair.add(slat);
-      });
+      // Classic spindle backrest bars
+      for (let i = -2; i <= 2; i++) {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 6), mat);
+        sp.position.set(i * 0.13, 1.54, -0.35);
+        chair.add(sp);
+      }
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.13, 0.06), mat);
+      topRail.position.set(0, 2.22, -0.35);
+      chair.add(topRail);
       return chair;
     }
 
     createPuppetEntry(avatarId, opts = {}) {
-      const spec = AVATAR_SPECS[avatarId] || AVATAR_SPECS.bear;
+      const spec = AVATAR_SPECS[avatarId] || AVATAR_SPECS.gumdrop;
       const root = new THREE.Group();
       const puppetBodyRoot = new THREE.Group();
       root.add(puppetBodyRoot);
 
-      // Wooden chair behind puppet
       if (opts.withChair !== false) {
-        const chair = this.createChairMesh();
+        const chair = this.createSpindleChairMesh();
         chair.position.z = -0.18;
         root.add(chair);
       }
 
-      const mainMat = new THREE.MeshStandardMaterial({
-        color: spec.main,
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: spec.skin,
         bumpMap: this.feltBump,
-        bumpScale: 0.025,
-        roughness: 0.92
-      });
-      const earMat = new THREE.MeshStandardMaterial({
-        color: spec.ear,
-        bumpMap: this.feltBump,
-        bumpScale: 0.022,
-        roughness: 0.92
-      });
-      const innerMat = new THREE.MeshStandardMaterial({
-        color: spec.inner,
-        bumpMap: this.feltBump,
-        bumpScale: 0.018,
+        bumpScale: 0.026,
         roughness: 0.94
       });
-      const bellyMat = new THREE.MeshStandardMaterial({
-        color: spec.belly,
+      const topMat = new THREE.MeshStandardMaterial({
+        color: spec.top,
         bumpMap: this.feltBump,
-        bumpScale: 0.018,
-        roughness: 0.94
+        bumpScale: 0.024,
+        roughness: 0.92
       });
-      const scarfMat = new THREE.MeshStandardMaterial({
-        color: spec.scarf,
+      const hairMat = new THREE.MeshStandardMaterial({
+        color: spec.hair,
         bumpMap: this.feltBump,
-        bumpScale: 0.02,
-        roughness: 0.9
+        bumpScale: 0.03,
+        roughness: 0.95
       });
-      const buttonEyeMat = new THREE.MeshStandardMaterial({ color: 0x1e120c, roughness: 0.22, metalness: 0.15 });
-      const blushMat = new THREE.MeshStandardMaterial({ color: 0xeb7f76, roughness: 0.95, transparent: true, opacity: 0.65 });
+      const buttonMat = new THREE.MeshStandardMaterial({ color: 0x201510, roughness: 0.25, metalness: 0.12 });
+      const blushMat = new THREE.MeshStandardMaterial({ color: 0xeb7874, roughness: 0.95, transparent: true, opacity: 0.65 });
 
-      // Torso (plush felt puppet body sitting on chair)
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.39, 0.78, 16), mainMat);
+      // Felt Jumper Torso with 3 signature vertical buttons!
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 0.82, 16), topMat);
       torso.position.y = 1.44;
       torso.castShadow = true;
       puppetBodyRoot.add(torso);
 
-      // Belly patch
-      const bellyPatch = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), bellyMat);
-      bellyPatch.scale.set(0.9, 1.15, 0.5);
-      bellyPatch.position.set(0, 1.42, 0.24);
-      puppetBodyRoot.add(bellyPatch);
+      [1.64, 1.46, 1.28].forEach((by) => {
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10), buttonMat);
+        btn.rotation.x = Math.PI / 2;
+        btn.position.set(0, by, 0.34);
+        puppetBodyRoot.add(btn);
+      });
 
-      // Cute knitted felt scarf / collar
-      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.075, 10, 20), scarfMat);
-      scarf.rotation.x = Math.PI / 2;
-      scarf.position.y = 1.81;
-      puppetBodyRoot.add(scarf);
-
-      // Left & Right Plush Arms / Paws resting toward the table
+      // Plush Felt Arms & Hands resting on the walnut table
       const leftArm = new THREE.Group();
-      leftArm.position.set(-0.34, 1.66, 0.06);
-      const lLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), mainMat);
-      lLimb.rotation.x = Math.PI / 2.3;
-      lLimb.rotation.z = 0.22;
-      lLimb.position.set(-0.04, -0.05, 0.2);
-      const lPaw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mainMat);
-      lPaw.position.set(-0.08, -0.08, 0.4);
-      leftArm.add(lLimb, lPaw);
+      leftArm.position.set(-0.35, 1.66, 0.06);
+      const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), topMat);
+      lSleeve.rotation.x = Math.PI / 2.25; lSleeve.rotation.z = 0.22; lSleeve.position.set(-0.04, -0.06, 0.2);
+      const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat);
+      lHand.position.set(-0.08, -0.09, 0.41);
+      leftArm.add(lSleeve, lHand);
 
       const rightArm = new THREE.Group();
-      rightArm.position.set(0.34, 1.66, 0.06);
-      const rLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), mainMat);
-      rLimb.rotation.x = Math.PI / 2.3;
-      rLimb.rotation.z = -0.22;
-      rLimb.position.set(0.04, -0.05, 0.2);
-      const rPaw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mainMat);
-      rPaw.position.set(0.08, -0.08, 0.4);
-      rightArm.add(rLimb, rPaw);
+      rightArm.position.set(0.35, 1.66, 0.06);
+      const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), topMat);
+      rSleeve.rotation.x = Math.PI / 2.25; rSleeve.rotation.z = -0.22; rSleeve.position.set(0.04, -0.06, 0.2);
+      const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat);
+      rHand.position.set(0.08, -0.09, 0.41);
+      rightArm.add(rSleeve, rHand);
       puppetBodyRoot.add(leftArm, rightArm);
 
-      // HEAD GROUP
+      // MUPPET HEAD GROUP (Upper Cranium + Separate Hinged Lower Jaw!)
       const headGroup = new THREE.Group();
-      headGroup.position.set(0, 2.22, 0.04);
+      headGroup.position.set(0, 2.24, 0.04);
       puppetBodyRoot.add(headGroup);
 
-      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.42, 22, 18), mainMat);
-      headSphere.scale.set(1.06, 0.96, 0.98);
-      headSphere.castShadow = true;
-      headGroup.add(headSphere);
+      // Upper head hemisphere + dark red inner mouth cavity
+      const upperHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.41, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        skinMat
+      );
+      upperHead.castShadow = true;
+      headGroup.add(upperHead);
 
-      // Species-specific Ears / Sculpting
-      if (avatarId === 'bunny') {
-        const lEar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.56, 12), mainMat);
-        lEar.position.set(-0.19, 0.56, -0.02);
-        lEar.rotation.z = 0.14;
-        const lInner = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.42, 10), innerMat);
-        lInner.position.set(-0.19, 0.55, 0.04);
-        lInner.rotation.z = 0.14;
+      const mouthInside = new THREE.Mesh(
+        new THREE.CircleGeometry(0.36, 18),
+        new THREE.MeshBasicMaterial({ color: 0x5c181a, side: THREE.DoubleSide })
+      );
+      mouthInside.rotation.x = Math.PI / 2;
+      mouthInside.position.y = -0.06;
+      headGroup.add(mouthInside);
 
-        // Cute floppy right ear!
-        const rEar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.54, 12), mainMat);
-        rEar.position.set(0.24, 0.48, 0.05);
-        rEar.rotation.z = -0.58;
-        rEar.rotation.x = 0.25;
-        headGroup.add(lEar, lInner, rEar);
-      } else if (avatarId === 'cat' || avatarId === 'fox' || avatarId === 'shiba') {
+      // Hinged Lower Muppet Jaw (flaps open when talking/emoting!)
+      const jawPivot = new THREE.Group();
+      jawPivot.position.set(0, -0.06, -0.14);
+      const lowerJaw = new THREE.Mesh(
+        new THREE.SphereGeometry(0.405, 22, 14, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
+        skinMat
+      );
+      lowerJaw.position.set(0, 0.06, 0.14);
+      lowerJaw.castShadow = true;
+      jawPivot.add(lowerJaw);
+      headGroup.add(jawPivot);
+
+      // Soft Felt Ears (for humanoids)
+      if (spec.style !== 'tomato') {
         [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), avatarId === 'fox' ? earMat : mainMat);
-          ear.position.set(side * 0.28, 0.42, -0.02);
-          ear.rotation.z = -side * 0.32;
-          ear.rotation.y = Math.PI / 4;
-          const inEar = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), innerMat);
-          inEar.position.set(side * 0.27, 0.39, 0.05);
-          inEar.rotation.z = -side * 0.32;
-          inEar.rotation.y = Math.PI / 4;
-          headGroup.add(ear, inEar);
-        });
-      } else if (avatarId === 'frog') {
-        [-1, 1].forEach((side) => {
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), mainMat);
-          dome.position.set(side * 0.24, 0.34, 0.08);
-          headGroup.add(dome);
-        });
-      } else if (avatarId === 'sheep') {
-        // Fluffy wool cloud on top of head
-        const woolOffsets = [
-          [-0.22, 0.36, 0.05], [0, 0.41, 0.08], [0.22, 0.36, 0.05],
-          [-0.14, 0.38, -0.14], [0.14, 0.38, -0.14]
-        ];
-        woolOffsets.forEach(([x, y, z]) => {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), mainMat);
-          puff.position.set(x, y, z);
-          headGroup.add(puff);
-        });
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), earMat);
-          ear.scale.set(1.3, 0.7, 0.6);
-          ear.position.set(side * 0.44, 0.06, -0.02);
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), skinMat);
+          ear.scale.set(0.55, 1.0, 0.8);
+          ear.position.set(side * 0.41, 0.02, -0.02);
           headGroup.add(ear);
         });
-      } else if (avatarId === 'penguin') {
-        // Flipper accent already on body; cute head tuft
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 6), earMat);
-        tuft.position.set(0, 0.44, 0);
-        headGroup.add(tuft);
-      } else {
-        // Bear rounded felt ears
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), earMat);
-          ear.position.set(side * 0.33, 0.34, -0.02);
-          const inEar = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), innerMat);
-          inEar.position.set(side * 0.33, 0.34, 0.07);
-          headGroup.add(ear, inEar);
+      }
+
+      // Distinctive Hairstyles / Hats / Tomato Leaf & Ping-Pong Eyes!
+      const isTomato = spec.style === 'tomato';
+      if (spec.style === 'bun') {
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
+        hairCap.position.y = 0.03;
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), hairMat);
+        bun.position.set(0, 0.52, -0.14);
+        headGroup.add(hairCap, bun);
+      } else if (spec.style === 'bob') {
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
+        hairCap.position.y = 0.02;
+        [-0.36, 0.36].forEach((x) => {
+          const sideBob = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.42, 10), hairMat);
+          sideBob.position.set(x, -0.02, -0.06);
+          headGroup.add(sideBob);
         });
-      }
-
-      // Muzzle / Beak
-      if (avatarId === 'penguin') {
-        const beak = new THREE.Mesh(
-          new THREE.ConeGeometry(0.095, 0.2, 8),
-          new THREE.MeshStandardMaterial({ color: 0xf0972e, roughness: 0.45 })
-        );
-        beak.rotation.x = Math.PI / 2;
-        beak.position.set(0, -0.04, 0.44);
-        headGroup.add(beak);
+        headGroup.add(hairCap);
+      } else if (spec.style === 'beanie') {
+        const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), hairMat);
+        beanie.position.y = 0.05;
+        const brim = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.06, 8, 22), new THREE.MeshStandardMaterial({ color: 0xf4e4c1, roughness: 0.95 }));
+        brim.rotation.x = Math.PI / 2;
+        brim.position.y = 0.16;
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf4e4c1, roughness: 0.95 }));
+        pom.position.set(0, 0.52, -0.06);
+        headGroup.add(beanie, brim, pom);
+      } else if (spec.style === 'curls' || spec.style === 'glasses') {
+        const curlCoords = [
+          [-0.28, 0.34, -0.05], [0, 0.42, -0.08], [0.28, 0.34, -0.05],
+          [-0.36, 0.18, -0.14], [0.36, 0.18, -0.14], [-0.16, 0.38, -0.22], [0.16, 0.38, -0.22]
+        ];
+        curlCoords.forEach(([x, y, z]) => {
+          const c = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), hairMat);
+          c.position.set(x, y, z);
+          headGroup.add(c);
+        });
+        if (spec.style === 'glasses') {
+          const glassMat = new THREE.MeshStandardMaterial({ color: 0xe6b44c, metalness: 0.75, roughness: 0.25 });
+          [-0.15, 0.15].forEach((gx) => {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 8, 18), glassMat);
+            rim.position.set(gx, 0.08, 0.40);
+            headGroup.add(rim);
+          });
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.018, 0.018), glassMat);
+          bridge.position.set(0, 0.08, 0.40);
+          headGroup.add(bridge);
+        }
+      } else if (spec.style === 'tomato') {
+        // Iconic Stuck On Me Tomato puppet: leafy green stem crown on top!
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), hairMat);
+          leaf.rotation.z = Math.PI / 2.6;
+          leaf.rotation.y = a;
+          leaf.position.set(Math.cos(a) * 0.11, 0.42, Math.sin(a) * 0.11 - 0.08);
+          headGroup.add(leaf);
+        }
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.18, 6), hairMat);
+        stem.position.set(0, 0.48, -0.08);
+        headGroup.add(stem);
+      } else if (spec.style === 'pigtails') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
+        cap.position.y = 0.03;
+        [-1, 1].forEach((s) => {
+          const tail = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), hairMat);
+          tail.scale.set(0.85, 1.35, 0.85);
+          tail.position.set(s * 0.44, 0.16, -0.08);
+          headGroup.add(tail);
+        });
+        headGroup.add(cap);
       } else {
-        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), bellyMat);
-        muzzle.scale.set(1.18, 0.85, 0.85);
-        muzzle.position.set(0, -0.09, 0.33);
-        headGroup.add(muzzle);
-
-        const nose = new THREE.Mesh(
-          new THREE.SphereGeometry(0.065, 10, 10),
-          new THREE.MeshStandardMaterial({ color: 0x3b2013, roughness: 0.35 })
-        );
-        nose.scale.set(1.2, 0.85, 0.8);
-        nose.position.set(0, -0.03, 0.47);
-        headGroup.add(nose);
+        // Swept felt tuft
+        for (let i = -1; i <= 1; i++) {
+          const t = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), hairMat);
+          t.position.set(i * 0.12, 0.42, -0.06);
+          t.rotation.z = -0.25 - i * 0.15;
+          headGroup.add(t);
+        }
       }
 
-      // Button Eyes (Normal)
+      // Round Plush Nose
+      const nose = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 12, 10),
+        new THREE.MeshStandardMaterial({ color: isTomato ? 0xb53a19 : spec.skin, roughness: 0.9 })
+      );
+      nose.position.set(0, 0.01, 0.42);
+      headGroup.add(nose);
+
+      // Eyes (Normal: glossy button eyes or bulging ping-pong eyes for Tomato!)
       const normalEyes = new THREE.Group();
-      const eyeY = avatarId === 'frog' ? 0.35 : 0.05;
-      const eyeX = avatarId === 'frog' ? 0.24 : 0.17;
-      const eyeZ = avatarId === 'frog' ? 0.21 : 0.38;
+      const eyeY = isTomato ? 0.14 : 0.09;
+      const eyeX = isTomato ? 0.16 : 0.15;
+      const eyeZ = isTomato ? 0.36 : 0.38;
       [-1, 1].forEach((side) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), buttonEyeMat);
-        eye.position.set(side * eyeX, eyeY, eyeZ);
-        const glint = new THREE.Mesh(
-          new THREE.SphereGeometry(0.02, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
-        );
-        glint.position.set(side * eyeX - 0.02, eyeY + 0.02, eyeZ + 0.05);
-        normalEyes.add(eye, glint);
+        if (isTomato) {
+          const white = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 }));
+          white.position.set(side * eyeX, eyeY, eyeZ);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), buttonMat);
+          pupil.position.set(side * eyeX, eyeY, eyeZ + 0.085);
+          normalEyes.add(white, pupil);
+        } else {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), buttonMat);
+          eye.position.set(side * eyeX, eyeY, eyeZ);
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          glint.position.set(side * eyeX - 0.02, eyeY + 0.02, eyeZ + 0.048);
+          normalEyes.add(eye, glint);
+        }
       });
       headGroup.add(normalEyes);
 
-      // X_X Eyes (Exploded state)
+      // X_X Stitched Eyes (Exploded state)
       const explodedEyes = new THREE.Group();
       explodedEyes.visible = false;
-      const xMat = new THREE.MeshBasicMaterial({ color: 0x1c0f0a });
+      const xMat = new THREE.MeshBasicMaterial({ color: 0x1a0e09 });
       [-1, 1].forEach((side) => {
-        const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.02), xMat);
-        bar1.position.set(side * eyeX, eyeY, eyeZ + 0.03);
-        bar1.rotation.z = Math.PI / 4;
-        const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.02), xMat);
-        bar2.position.set(side * eyeX, eyeY, eyeZ + 0.03);
-        bar2.rotation.z = -Math.PI / 4;
-        explodedEyes.add(bar1, bar2);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), xMat);
+        b1.position.set(side * eyeX, eyeY, eyeZ + 0.05); b1.rotation.z = Math.PI / 4;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), xMat);
+        b2.position.set(side * eyeX, eyeY, eyeZ + 0.05); b2.rotation.z = -Math.PI / 4;
+        explodedEyes.add(b1, b2);
       });
       headGroup.add(explodedEyes);
 
-      // Rosy Cheeks
+      // Pink Felt Circle Cheeks
       [-1, 1].forEach((side) => {
-        const blush = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), blushMat);
-        blush.scale.set(1.2, 0.72, 0.35);
-        blush.position.set(side * 0.28, -0.06, 0.33);
+        const blush = new THREE.Mesh(new THREE.CircleGeometry(0.072, 14), blushMat);
+        blush.position.set(side * 0.27, -0.02, 0.34);
+        blush.rotation.y = side * 0.55;
         headGroup.add(blush);
       });
 
-      // Elastic Headband wrapping cleanly around puppet forehead (recessed slightly so it never clips the card)
-      const headband = new THREE.Mesh(
-        new THREE.TorusGeometry(0.405, 0.024, 8, 28),
-        new THREE.MeshStandardMaterial({ color: 0x6b3f24, roughness: 0.85 })
-      );
-      headband.rotation.x = Math.PI / 2 - 0.14;
-      headband.position.set(0, 0.21, -0.01);
-      headGroup.add(headband);
-
-      // 3D FOREHEAD CARD STUCK CLEANLY IN FRONT OF THE HEADBAND!
+      // FOREHEAD CARD TAPED DIRECTLY WITH CREAM MASKING TAPE! (Exact Stuck On Me look!)
       const fhTex = this.getCardTex('__mystery__', null, { isMystery: true });
       const foreheadMat = new THREE.MeshStandardMaterial({
         map: fhTex,
         emissiveMap: fhTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.22,
-        roughness: 0.65
+        emissiveIntensity: 0.24,
+        roughness: 0.6
       });
-      const foreheadCard = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.026), [
-        new THREE.MeshStandardMaterial({ color: 0xd9b37c }),
-        new THREE.MeshStandardMaterial({ color: 0xd9b37c }),
-        new THREE.MeshStandardMaterial({ color: 0xd9b37c }),
-        new THREE.MeshStandardMaterial({ color: 0xd9b37c }),
-        foreheadMat,
-        new THREE.MeshStandardMaterial({ color: 0xe6cda0 })
-      ]);
-      // Placed cleanly ahead of headband radius (z = 0.48) and balanced so puppet ears stay adorably visible!
-      foreheadCard.position.set(0, 0.49, 0.48);
-      foreheadCard.rotation.x = -0.08;
-      foreheadCard.rotation.z = (Math.random() - 0.5) * 0.06;
-      foreheadCard.castShadow = true;
-      foreheadCard.visible = Boolean(opts.showMysteryCard);
-      headGroup.add(foreheadCard);
+      const foreheadCardGroup = new THREE.Group();
+      foreheadCardGroup.position.set(0, isTomato ? 0.62 : 0.50, 0.45);
+      foreheadCardGroup.rotation.x = -0.07;
+      foreheadCardGroup.rotation.z = (Math.random() - 0.5) * 0.07;
 
-      // Golden Victory Crown (shown on round winner)
-      const crown = new THREE.Group();
+      const cardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.64, 0.024), [
+        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
+        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
+        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
+        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
+        foreheadMat,
+        new THREE.MeshStandardMaterial({ color: 0xc49d71 })
+      ]);
+      cardMesh.castShadow = true;
+
+      // Iconic tilted cream masking tape strip holding the card onto the forehead!
+      const tapeStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.075, 0.012),
+        new THREE.MeshStandardMaterial({ color: 0xf4e3be, roughness: 0.85, transparent: true, opacity: 0.92 })
+      );
+      tapeStrip.position.set(0, 0.33, 0.016);
+      tapeStrip.rotation.z = 0.09;
+      foreheadCardGroup.add(cardMesh, tapeStrip);
+      foreheadCardGroup.visible = Boolean(opts.showMysteryCard);
+      headGroup.add(foreheadCardGroup);
+
+      // Golden Victory Crown
+      const crown = this.createCrownMesh(0.95);
+      crown.position.set(0, 0.62, -0.06);
       crown.visible = false;
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffca3a, roughness: 0.22, metalness: 0.8 });
-      const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.16, 12), goldMat);
-      crown.add(crownBand);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 4), goldMat);
-        tip.position.set(Math.sin(a) * 0.2, 0.14, Math.cos(a) * 0.2);
-        crown.add(tip);
-      }
-      crown.position.set(0, 0.56, -0.05);
       headGroup.add(crown);
+
+      // 3-Balloon Lives Bundle floating beside the chair!
+      const balloonsGroup = new THREE.Group();
+      balloonsGroup.position.set(0.62, 2.55, -0.2);
+      const balloonColors = [0xe85042, 0xffca3a, 0x4ba3e3];
+      const balloonMeshes = [];
+      for (let i = 0; i < 3; i++) {
+        const bUnit = new THREE.Group();
+        const bx = (i - 1) * 0.16;
+        const by = (i === 1 ? 0.12 : 0);
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.13, 12, 12),
+          new THREE.MeshStandardMaterial({ color: balloonColors[i], roughness: 0.25, metalness: 0.1 })
+        );
+        bulb.scale.set(0.9, 1.15, 0.9);
+        bulb.position.set(bx, by, 0);
+        const str = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.006, 0.006, 0.65, 4),
+          new THREE.MeshBasicMaterial({ color: 0xe6d5bc })
+        );
+        str.position.set(bx * 0.5, by - 0.38, 0);
+        bUnit.add(bulb, str);
+        balloonsGroup.add(bUnit);
+        balloonMeshes.push(bUnit);
+      }
+      balloonsGroup.visible = false;
+      root.add(balloonsGroup);
 
       return {
         root,
         puppetBodyRoot,
         headGroup,
+        jawPivot,
         leftArm,
         rightArm,
-        foreheadCard,
+        foreheadCard: foreheadCardGroup,
         foreheadMat,
         normalEyes,
         explodedEyes,
         crown,
-        materials: { mainMat, earMat, innerMat, bellyMat },
-        originalColors: { main: spec.main, ear: spec.ear, inner: spec.inner, belly: spec.belly },
+        balloonsGroup,
+        balloonMeshes,
+        materials: { skinMat, topMat },
+        originalColors: { skin: spec.skin, top: spec.top },
         avatarId,
         exploded: false,
+        burstSwell: 0,
         phaseOffset: Math.random() * Math.PI * 2,
         reactAnim: null,
         cardKey: '__mystery__'
@@ -917,9 +1243,7 @@ window.StuckOnMe3D = (() => {
     }
 
     getCardTex(key, card, opts) {
-      if (this.cardTexCache.has(key)) {
-        return this.cardTexCache.get(key);
-      }
+      if (this.cardTexCache.has(key)) return this.cardTexCache.get(key);
       const tex = createCardFaceTexture(card, opts);
       this.cardTexCache.set(key, tex);
       return tex;
@@ -931,26 +1255,19 @@ window.StuckOnMe3D = (() => {
       entry.normalEyes.visible = !exploded;
       entry.explodedEyes.visible = exploded;
       if (exploded) {
-        entry.materials.mainMat.color.setHex(0x4e4744);
-        entry.materials.earMat.color.setHex(0x3a3432);
-        entry.materials.innerMat.color.setHex(0x69615e);
-        entry.materials.bellyMat.color.setHex(0x6e6663);
+        entry.materials.skinMat.color.setHex(0x4b4441);
+        entry.materials.topMat.color.setHex(0x3a3533);
       } else {
-        entry.materials.mainMat.color.setHex(entry.originalColors.main);
-        entry.materials.earMat.color.setHex(entry.originalColors.ear);
-        entry.materials.innerMat.color.setHex(entry.originalColors.inner);
-        entry.materials.bellyMat.color.setHex(entry.originalColors.belly);
+        entry.materials.skinMat.color.setHex(entry.originalColors.skin);
+        entry.materials.topMat.color.setHex(entry.originalColors.top);
       }
     }
 
-    // ==================== HOME SCREEN PREVIEW PUPPET ====================
+    // ==================== HOME & SELF PREVIEW PUPPETS ====================
     buildHomePreviewPuppet(avatarId) {
-      if (this.homePuppetEntry) {
-        this.scene.remove(this.homePuppetEntry.root);
-      }
+      if (this.homePuppetEntry) this.scene.remove(this.homePuppetEntry.root);
       const entry = this.createPuppetEntry(avatarId, { withChair: true, showMysteryCard: true });
       entry.root.position.set(0, 0, -this.tableRadius - 0.35);
-      entry.root.rotation.y = 0;
       this.scene.add(entry.root);
       this.homePuppetEntry = entry;
     }
@@ -959,6 +1276,46 @@ window.StuckOnMe3D = (() => {
       if (!this.homePuppetEntry || this.homePuppetEntry.avatarId !== avatarId) {
         this.buildHomePreviewPuppet(avatarId);
       }
+    }
+
+    syncSelfPuppet(me, room) {
+      if (!me || !room || room.phase === 'lobby') {
+        if (this.selfPuppetEntry) this.selfPuppetEntry.root.visible = false;
+        return;
+      }
+      if (!this.selfPuppetEntry || this.selfPuppetEntry.avatarId !== me.avatar) {
+        if (this.selfPuppetEntry) this.scene.remove(this.selfPuppetEntry.root);
+        this.selfPuppetEntry = this.createPuppetEntry(me.avatar, { withChair: true, showMysteryCard: true });
+        this.selfPuppetEntry.root.position.set(0, 0, this.tableRadius + 0.42);
+        this.selfPuppetEntry.root.rotation.y = Math.PI; // Faces the center of the table!
+        this.scene.add(this.selfPuppetEntry.root);
+      }
+      this.selfPuppetEntry.root.visible = this.cameraMode === 'self';
+      this.setPuppetExplodedVisual(this.selfPuppetEntry, Boolean(me.exploded));
+      this.selfPuppetEntry.crown.visible = room.crownHolderId === me.id;
+
+      // Update self forehead card (always '?' while alive; reveals when exploded or finished!)
+      if (me.card) {
+        const key = `fh_${me.card.id}`;
+        if (this.selfPuppetEntry.cardKey !== key) {
+          this.selfPuppetEntry.cardKey = key;
+          const t = this.getCardTex(key, me.card, { isForehead: true });
+          this.selfPuppetEntry.foreheadMat.map = t;
+          this.selfPuppetEntry.foreheadMat.emissiveMap = t;
+          this.selfPuppetEntry.foreheadMat.needsUpdate = true;
+        }
+      } else if (this.selfPuppetEntry.cardKey !== '__mystery__') {
+        this.selfPuppetEntry.cardKey = '__mystery__';
+        const t = this.getCardTex('__mystery__', null, { isMystery: true });
+        this.selfPuppetEntry.foreheadMat.map = t;
+        this.selfPuppetEntry.foreheadMat.emissiveMap = t;
+        this.selfPuppetEntry.foreheadMat.needsUpdate = true;
+      }
+
+      // 3-Balloon lives visual on self puppet
+      const showBalloons = room.livesMode === 3 && !me.exploded;
+      this.selfPuppetEntry.balloonsGroup.visible = showBalloons;
+      this.selfPuppetEntry.balloonMeshes.forEach((b, i) => { b.visible = i < me.lives; });
     }
 
     // ==================== TABLE PUPPETS SYNC ====================
@@ -970,21 +1327,24 @@ window.StuckOnMe3D = (() => {
       if (!room) {
         this.clearTablePuppets();
         this.clearCardRack();
+        this.setPartyLevel(0);
+        if (this.mochiCrown) this.mochiCrown.visible = false;
+        if (this.selfPuppetEntry) this.selfPuppetEntry.root.visible = false;
         if (this.homePuppetEntry) this.homePuppetEntry.root.visible = true;
         this.setCameraMode('home');
         return;
       }
 
       if (this.homePuppetEntry) this.homePuppetEntry.root.visible = false;
+      this.setPartyLevel(room.partyLevel || 0);
+      if (this.mochiCrown) this.mochiCrown.visible = room.crownHolderId === 'mochi';
 
-      // In Lobby: show ALL human players around the opposite arc so everyone sees themselves join!
-      // In Playing / Finished: show OTHER players seated across the round table from YOU!
-      let seatedPlayers;
-      if (room.phase === 'lobby') {
-        seatedPlayers = room.players.filter((p) => !p.isBot);
-      } else {
-        seatedPlayers = room.players.filter((p) => p.id !== myPlayerId);
-      }
+      const me = room.players.find((p) => p.id === myPlayerId);
+      this.syncSelfPuppet(me, room);
+
+      let seatedPlayers = room.phase === 'lobby'
+        ? room.players.filter((p) => !p.isBot)
+        : room.players.filter((p) => p.id !== myPlayerId);
 
       const validIds = new Set(seatedPlayers.map((p) => p.id));
       for (const [pid, entry] of this.puppetEntries.entries()) {
@@ -998,6 +1358,11 @@ window.StuckOnMe3D = (() => {
       const count = seatedPlayers.length;
       const seatRadius = this.tableRadius + 0.42;
 
+      // Default turn arrow points at YOU if it's your turn!
+      if (room.currentTurnId === myPlayerId) {
+        this.turnArrowTargetAngle = 0; // +Z (toward your seat)
+      }
+
       seatedPlayers.forEach((p, idx) => {
         let entry = this.puppetEntries.get(p.id);
         if (!entry || entry.avatarId !== p.avatar) {
@@ -1007,13 +1372,9 @@ window.StuckOnMe3D = (() => {
           }
           entry = this.createPuppetEntry(p.avatar, { withChair: true, showMysteryCard: false });
           entry.playerId = p.id;
-          entry.root.userData.playerId = p.id;
-          entry.root.traverse((obj) => {
-            obj.userData.playerId = p.id;
-          });
+          entry.root.traverse((obj) => { obj.userData.playerId = p.id; });
           this.puppetsGroup.add(entry.root);
 
-          // Floating 2D projected nameplate & reaction anchor
           const labelEl = document.createElement('div');
           labelEl.className = 'p3d-label';
           labelEl.dataset.pid = p.id;
@@ -1022,12 +1383,11 @@ window.StuckOnMe3D = (() => {
           this.puppetEntries.set(p.id, entry);
         }
 
-        // Arrange puppets gracefully along the opposite arc facing YOU (you sit at +Z)
         let angle;
         if (count === 1) {
-          angle = Math.PI; // directly across at -Z
+          angle = Math.PI;
         } else {
-          const maxSpread = Math.min(Math.PI * 1.18, 0.62 * (count - 1));
+          const maxSpread = Math.min(Math.PI * 1.18, 0.56 * (count - 1));
           const t = idx / (count - 1) - 0.5;
           angle = Math.PI + t * maxSpread;
         }
@@ -1036,6 +1396,10 @@ window.StuckOnMe3D = (() => {
         const z = Math.cos(angle) * seatRadius;
         entry.root.position.set(x, 0, z);
         entry.root.lookAt(0, 0, 0.25);
+
+        if (room.currentTurnId === p.id) {
+          this.turnArrowTargetAngle = Math.atan2(x, z);
+        }
 
         // Update Forehead Card
         if (room.phase === 'playing' || room.phase === 'finished') {
@@ -1049,45 +1413,46 @@ window.StuckOnMe3D = (() => {
               entry.foreheadMat.emissiveMap = t;
               entry.foreheadMat.needsUpdate = true;
             }
-          } else {
-            if (entry.cardKey !== '__mystery__') {
-              entry.cardKey = '__mystery__';
-              const t = this.getCardTex('__mystery__', null, { isMystery: true });
-              entry.foreheadMat.map = t;
-              entry.foreheadMat.emissiveMap = t;
-              entry.foreheadMat.needsUpdate = true;
-            }
+          } else if (entry.cardKey !== '__mystery__') {
+            entry.cardKey = '__mystery__';
+            const t = this.getCardTex('__mystery__', null, { isMystery: true });
+            entry.foreheadMat.map = t;
+            entry.foreheadMat.emissiveMap = t;
+            entry.foreheadMat.needsUpdate = true;
           }
         } else {
           entry.foreheadCard.visible = false;
         }
 
-        // Exploded & Crown visual states
         this.setPuppetExplodedVisual(entry, Boolean(p.exploded));
-        entry.crown.visible = room.phase === 'finished' && room.winnerId === p.id;
+        entry.crown.visible = room.crownHolderId === p.id;
 
-        // Update projected nameplate content
+        // 3-Balloon Lives next to seat
+        const showBalloons = room.phase === 'playing' && room.livesMode === 3 && !p.exploded;
+        entry.balloonsGroup.visible = showBalloons;
+        entry.balloonMeshes.forEach((b, i) => { b.visible = i < p.lives; });
+
+        // Authentic Stuck On Me Overhead Name + Forehead Card Name Label
         const isTurn = room.phase === 'playing' && room.currentTurnId === p.id;
         const isMe = p.id === myPlayerId;
-        const hearts = p.maxLives > 1 && !p.exploded && room.phase === 'playing' ? '❤️'.repeat(p.lives) + ' ' : '';
-        const statusStr = room.phase === 'lobby'
+        const balloonsStr = room.livesMode === 3 && !p.exploded && room.phase === 'playing' ? ' ' + '🎈'.repeat(p.lives) : '';
+        const cardSub = room.phase === 'lobby'
           ? (p.isHost ? '👑 房主' : '已入座')
           : p.exploded
-          ? '💥 爆掉了'
-          : p.isBot
-          ? '🤖 练习玩偶'
-          : `${hearts}剩 ${24 - (p.eliminatedCount || 0)} 张`;
+          ? '💥 已爆掉'
+          : p.card
+          ? `${p.card.emoji} ${this.escapeHtml(p.card.name)}`
+          : `剩 ${24 - (p.eliminatedCount || 0)} 张`;
 
         entry.labelEl.classList.toggle('is-turn', isTurn);
         entry.labelEl.classList.toggle('is-exploded', Boolean(p.exploded));
         entry.labelEl.innerHTML = `
-          ${isTurn ? '<div class="p3d-turn-pill">🎤 提问中</div>' : ''}
-          <div class="p3d-name">${this.escapeHtml(p.name)}${isMe ? ' (你)' : ''}</div>
-          <div class="p3d-sub">${statusStr}</div>
+          ${isTurn ? '<div class="p3d-turn-pill">🎤 正在提问</div>' : ''}
+          <div class="p3d-name">${this.escapeHtml(p.name)}${isMe ? ' (你)' : ''}${balloonsStr}</div>
+          <div class="p3d-sub">${cardSub}</div>
         `;
       });
 
-      // Sync 3D Physical 24-Card Rack on the table right in front of you!
       if (room.phase === 'playing' || room.phase === 'finished') {
         this.syncCardRack(room.boardCards || [], room.myEliminatedIds || []);
       } else {
@@ -1103,13 +1468,17 @@ window.StuckOnMe3D = (() => {
       this.puppetEntries.clear();
     }
 
-    // ==================== 3D PHYSICAL 24-CARD FLIP RACK ====================
+    // ==================== WALNUT STEPPED 24-CARD BOARD + GOLD BRASS RODS ====================
     clearCardRack() {
       while (this.rackGroup.children.length > 0) {
         this.rackGroup.remove(this.rackGroup.children[0]);
       }
       this.cardTiles = [];
       this.currentBoardCardsKey = '';
+    }
+
+    isPortrait() {
+      return window.innerHeight > window.innerWidth * 1.05;
     }
 
     syncCardRack(boardCards, eliminatedIds) {
@@ -1123,50 +1492,53 @@ window.StuckOnMe3D = (() => {
       this.updateCardRackStates(eliminatedIds);
     }
 
-    isPortrait() {
-      return window.innerHeight > window.innerWidth * 1.05;
-    }
-
     buildCardRack(boardCards) {
       this.clearCardRack();
       if (!boardCards || boardCards.length === 0) return;
 
+      // Exact 3 tiers × 8 cols on desktop/landscape (faithful to Steam!), 6 stepped tiers × 4 cols on narrow portrait phones!
       const portrait = this.isPortrait();
-      const cols = portrait ? 4 : 6;
+      const cols = portrait ? 4 : 8;
       const rows = Math.ceil(boardCards.length / cols);
 
-      const cardW = portrait ? 0.22 : 0.25;
-      const cardH = portrait ? 0.265 : 0.30;
-      const gapX = portrait ? 0.036 : 0.042;
-      const gapZ = portrait ? 0.30 : 0.32;
-      const rowStepY = 0.025;
+      const cardW = portrait ? 0.22 : 0.235;
+      const cardH = portrait ? 0.265 : 0.285;
+      const gapX = portrait ? 0.036 : 0.035;
+      const gapZ = portrait ? 0.30 : 0.34;
+      const rowStepY = portrait ? 0.025 : 0.045;
 
-      const rackW = cols * cardW + (cols - 1) * gapX + 0.16;
+      const rackW = cols * cardW + (cols - 1) * gapX + 0.18;
       const rackD = (rows - 1) * gapZ + 0.34;
 
-      // Wooden tabletop board base sitting cleanly on the front of the round table
-      this.rackGroup.position.set(0, this.tableTopY + 0.015, portrait ? 1.24 : 1.32);
+      this.rackGroup.position.set(0, this.tableTopY + 0.015, portrait ? 1.24 : 1.38);
 
-      const trayMat = new THREE.MeshStandardMaterial({ map: this.woodDarkTex, roughness: 0.6 });
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.045, rackD), trayMat);
-      tray.position.y = 0.022;
+      const walnutTrayMat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.55 });
+      const brassRodMat = new THREE.MeshStandardMaterial({ color: 0xe6b647, metalness: 0.85, roughness: 0.22 });
+
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.05, rackD), walnutTrayMat);
+      tray.position.y = 0.025;
       tray.receiveShadow = true;
       tray.castShadow = true;
       this.rackGroup.add(tray);
 
-      // Slotted wooden rails for each row
-      const railMat = new THREE.MeshStandardMaterial({ map: this.woodTex, roughness: 0.55 });
+      // Stepped Walnut Tiers + Bright Gold/Brass Horizontal Hinge Rods!
       for (let r = 0; r < rows; r++) {
         const z = (r - (rows - 1) / 2) * gapZ;
         const elev = (rows - 1 - r) * rowStepY;
-        const railH = 0.032 + elev;
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.08, railH, 0.05), railMat);
-        rail.position.set(0, 0.04 + railH / 2, z + 0.01);
-        rail.receiveShadow = true;
-        this.rackGroup.add(rail);
+        const stepH = 0.036 + elev;
+        const step = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.08, stepH, 0.08), walnutTrayMat);
+        step.position.set(0, 0.04 + stepH / 2, z + 0.01);
+        step.receiveShadow = true;
+        this.rackGroup.add(step);
+
+        // Iconic bright gold/brass hinge rod across every tier!
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, rackW - 0.06, 10), brassRodMat);
+        rod.rotation.z = Math.PI / 2;
+        rod.position.set(0, 0.072 + elev, z + 0.03);
+        this.rackGroup.add(rod);
       }
 
-      const sideEdgeMat = new THREE.MeshStandardMaterial({ color: 0xdcb47a, roughness: 0.7 });
+      const sideEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd6b88e, roughness: 0.7 });
       const cardGeo = new THREE.BoxGeometry(cardW, cardH, 0.015);
 
       boardCards.forEach((card, idx) => {
@@ -1175,9 +1547,8 @@ window.StuckOnMe3D = (() => {
         const x = (col - (cols - 1) / 2) * (cardW + gapX);
         const z = (row - (rows - 1) / 2) * gapZ;
         const elev = (rows - 1 - row) * rowStepY;
-        const baseY = 0.072 + elev;
+        const baseY = 0.075 + elev;
 
-        // Hinge pivot at bottom edge of card!
         const pivot = new THREE.Group();
         pivot.position.set(x, baseY, z);
 
@@ -1187,7 +1558,7 @@ window.StuckOnMe3D = (() => {
           emissiveMap: fTex,
           emissive: new THREE.Color(0xffffff),
           emissiveIntensity: 0.24,
-          roughness: 0.6
+          roughness: 0.58
         });
         const backMat = new THREE.MeshStandardMaterial({
           map: this.getCardTex(`back_${card.id}`, card, { isBack: true }),
@@ -1205,7 +1576,6 @@ window.StuckOnMe3D = (() => {
         mesh.userData.cardId = card.id;
         pivot.add(mesh);
 
-        // Upright tilted back at -1.02 rad so all 24 cards face squarely up at the steep overhead Board camera with ZERO row occlusion!
         pivot.rotation.x = -1.02;
         this.rackGroup.add(pivot);
 
@@ -1226,7 +1596,6 @@ window.StuckOnMe3D = (() => {
       const elimSet = new Set(eliminatedIds || []);
       for (const tile of this.cardTiles) {
         tile.eliminated = elimSet.has(tile.card.id);
-        // Flip cleanly 180 deg in-place around local Y (zero clipping into neighbor rows!)
         tile.targetFlipY = tile.eliminated ? Math.PI : 0;
         tile.pivot.visible = !(this.onlyShowAlive && tile.eliminated);
 
@@ -1254,31 +1623,43 @@ window.StuckOnMe3D = (() => {
       this.updateCardRackStates(eliminatedIds);
     }
 
-    // ==================== CAMERA MODES ====================
+    // ==================== CAMERA MODES (HOME / LOBBY / TABLE / BOARD / SELF) ====================
     setCameraMode(mode) {
       this.cameraMode = mode;
       this.panYawOffset = 0;
       this.panPitchOffset = 0;
+      this.zoomOffset = 0;
+      if (this.selfPuppetEntry) {
+        this.selfPuppetEntry.root.visible = mode === 'self';
+      }
       this.updateCameraTargets();
+    }
+
+    recenterCamera() {
+      this.panYawOffset = 0;
+      this.panPitchOffset = 0;
+      this.zoomOffset = 0;
     }
 
     updateCameraTargets() {
       const portrait = this.isPortrait();
       if (this.cameraMode === 'home') {
-        this.cameraPosTarget.set(0, 3.25, portrait ? 3.55 : 3.0);
-        this.cameraLookTarget.set(0, 2.15, -2.25);
+        this.cameraPosTarget.set(0, 3.2, portrait ? 3.55 : 2.95);
+        this.cameraLookTarget.set(0, 2.18, -2.25);
       } else if (this.cameraMode === 'lobby') {
-        // Framed high enough that seated puppets & round table shine right above the bottom drawer!
         this.cameraPosTarget.set(0, portrait ? 3.65 : 3.45, portrait ? 4.45 : 3.75);
-        this.cameraLookTarget.set(0, portrait ? 1.45 : 1.85, -1.85);
+        this.cameraLookTarget.set(0, portrait ? 1.48 : 1.88, -1.85);
       } else if (this.cameraMode === 'board') {
-        // Steep overhead framing so ALL 4 columns & ALL 6 rows fit with generous margin & ZERO occlusion!
-        this.cameraPosTarget.set(0, portrait ? 4.45 : 3.55, portrait ? 1.92 : 1.96);
-        this.cameraLookTarget.set(0, this.tableTopY + 0.12, portrait ? 1.24 : 1.32);
+        this.cameraPosTarget.set(0, portrait ? 4.45 : 3.58, portrait ? 1.92 : 2.08);
+        this.cameraLookTarget.set(0, this.tableTopY + 0.12, portrait ? 1.24 : 1.38);
+      } else if (this.cameraMode === 'self') {
+        // Press C: Swing camera to the center of the table looking back at YOUR OWN 3D puppet!
+        this.cameraPosTarget.set(0.3, 2.75, 0.55);
+        this.cameraLookTarget.set(0, 2.25, this.tableRadius + 0.42);
       } else {
         // 'table' — Authentic first-person seated perspective around the round table!
-        this.cameraPosTarget.set(0, portrait ? 3.2 : 2.98, portrait ? 3.55 : 3.1);
-        this.cameraLookTarget.set(0, 2.35, -1.85);
+        this.cameraPosTarget.set(0, portrait ? 3.2 : 2.95, portrait ? 3.55 : 3.05);
+        this.cameraLookTarget.set(0, 2.32, -1.85);
       }
     }
 
@@ -1286,16 +1667,14 @@ window.StuckOnMe3D = (() => {
       const entry = this.puppetEntries.get(playerId);
       if (!entry) return;
       const dx = entry.root.position.x;
-      this.panYawOffset = THREE.MathUtils.clamp(-dx * 0.24, -0.7, 0.7);
+      this.panYawOffset = THREE.MathUtils.clamp(-dx * 0.24, -0.75, 0.75);
     }
 
-    // ==================== 3D FX: REACTIONS, EXPLOSIONS & CONFETTI ====================
+    // ==================== 3D FX: REACTIONS, COTTON BURST, DRUMROLL, CONFETTI ====================
     triggerReaction(playerId, reaction, text) {
       const entry = this.puppetEntries.get(playerId);
       if (!entry) return;
-      entry.reactAnim = { type: reaction, start: this.elapsed, duration: 1.4 };
-
-      // Floating speech bubble anchored above puppet's 3D head
+      entry.reactAnim = { type: reaction, start: this.elapsed, duration: 1.5 };
       if (entry.labelEl) {
         const old = entry.labelEl.querySelector('.p3d-bubble');
         if (old) old.remove();
@@ -1307,28 +1686,50 @@ window.StuckOnMe3D = (() => {
       }
     }
 
-    triggerExplosion(playerId) {
-      this.shakeTime = 0.55;
-      this.shakeIntensity = 0.16;
+    triggerMochiPet() {
+      this.mochiPetAnim = { start: this.elapsed, duration: 1.2 };
+      if (this.mochiLabelEl) {
+        this.mochiLabelEl.innerHTML = '🐱 Mochi <span class="zzz">💕 呼噜呼噜~</span>';
+        setTimeout(() => {
+          if (this.mochiLabelEl) this.mochiLabelEl.innerHTML = '🐱 Mochi <span class="zzz">Zzz</span>';
+        }, 2600);
+      }
+    }
 
-      let origin = new THREE.Vector3(0, 2.2, 1.4);
+    toggleLamp() {
+      this.lampOn = !this.lampOn;
+      this.lampBulb.material.color.setHex(this.lampOn ? 0xfff0c2 : 0x554d40);
+      return this.lampOn;
+    }
+
+    triggerExplosion(playerId, explodedFull = true) {
+      this.shakeTime = 0.6;
+      this.shakeIntensity = explodedFull ? 0.17 : 0.09;
+      if (explodedFull) {
+        this.redMoodTimer = 3.2; // Dramatic Stuck On Me crimson lighting shift!
+      }
+
+      let origin = new THREE.Vector3(0, 2.2, 1.2);
       const entry = this.puppetEntries.get(playerId);
       if (entry) {
         origin = entry.root.position.clone().add(new THREE.Vector3(0, 2.2, 0));
-        this.setPuppetExplodedVisual(entry, true);
+        if (explodedFull) {
+          entry.burstSwell = 0.35;
+          this.setPuppetExplodedVisual(entry, true);
+        }
         this.focusPlayer(playerId);
       }
 
-      const feltColors = [0xe85d3f, 0xffca4b, 0xfdf5e6, 0x554945, 0xd88c52, 0xff8c42];
-      // 1. Bursting 3D felt scraps & cotton stuffing puffs
-      for (let i = 0; i < 54; i++) {
-        const isSmoke = i < 16;
-        const geo = isSmoke
-          ? new THREE.SphereGeometry(0.14 + Math.random() * 0.16, 8, 8)
-          : new THREE.BoxGeometry(0.11 + Math.random() * 0.08, 0.11 + Math.random() * 0.08, 0.025);
+      // Authentic Stuck On Me puffy WHITE COTTON STUFFING burst!
+      const count = explodedFull ? 60 : 22;
+      for (let i = 0; i < count; i++) {
+        const isCotton = i < Math.floor(count * 0.72);
+        const geo = isCotton
+          ? new THREE.SphereGeometry(0.11 + Math.random() * 0.14, 10, 8)
+          : new THREE.BoxGeometry(0.1 + Math.random() * 0.07, 0.1 + Math.random() * 0.07, 0.025);
         const mat = new THREE.MeshStandardMaterial({
-          color: isSmoke ? (i % 2 === 0 ? 0x4b4542 : 0xd9d2cc) : feltColors[i % feltColors.length],
-          roughness: 0.9,
+          color: isCotton ? 0xfffaf0 : [0xe85d3f, 0xffca3a, 0xab8cd7, 0x3b8d8b][i % 4],
+          roughness: 0.95,
           transparent: true,
           opacity: 1
         });
@@ -1336,87 +1737,145 @@ window.StuckOnMe3D = (() => {
         mesh.position.copy(origin);
         this.fxGroup.add(mesh);
 
-        const speed = isSmoke ? 1.2 + Math.random() * 1.8 : 2.5 + Math.random() * 3.8;
+        const speed = isCotton ? 1.8 + Math.random() * 3.2 : 2.8 + Math.random() * 3.8;
         const theta = Math.random() * Math.PI * 2;
-        const phi = Math.random() * Math.PI * 0.65;
+        const phi = Math.random() * Math.PI * 0.7;
         this.fxParticles.push({
           mesh,
           vel: new THREE.Vector3(
             Math.cos(theta) * Math.sin(phi) * speed,
-            Math.cos(phi) * speed + (isSmoke ? 1.8 : 2.2),
+            Math.cos(phi) * speed + 2.0,
             Math.sin(theta) * Math.sin(phi) * speed
           ),
-          rotVel: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8),
-          gravity: isSmoke ? -1.4 : 9.2,
+          rotVel: new THREE.Vector3(Math.random() * 7, Math.random() * 7, Math.random() * 7),
+          gravity: isCotton ? 4.8 : 9.2,
           life: 0,
-          maxLife: isSmoke ? 1.7 + Math.random() * 0.6 : 2.0 + Math.random() * 0.8,
-          isSmoke
+          maxLife: 2.1 + Math.random() * 0.9,
+          isCotton
         });
       }
     }
 
     triggerVictoryConfetti() {
       const colors = [0xffca3a, 0xee7647, 0x5da97d, 0xe57b99, 0x6ca6df, 0xfff5e4];
-      for (let i = 0; i < 72; i++) {
+      for (let i = 0; i < 85; i++) {
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(0.11, 0.16),
           new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, transparent: true })
         );
-        mesh.position.set((Math.random() - 0.5) * 4.5, 4.6 + Math.random() * 1.5, (Math.random() - 0.5) * 3.5);
+        mesh.position.set((Math.random() - 0.5) * 4.8, 4.7 + Math.random() * 1.6, (Math.random() - 0.5) * 3.8);
         this.fxGroup.add(mesh);
         this.fxParticles.push({
           mesh,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, -(1.1 + Math.random() * 1.2), (Math.random() - 0.5) * 0.8),
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.9, -(1.1 + Math.random() * 1.2), (Math.random() - 0.5) * 0.9),
           rotVel: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
-          gravity: 0.4,
+          gravity: 0.35,
           life: 0,
-          maxLife: 3.2 + Math.random() * 1.2,
-          isSmoke: false
+          maxLife: 3.4 + Math.random() * 1.2,
+          isCotton: false
         });
       }
     }
 
-    // ==================== INPUT & RAYCASTING ====================
+    // ==================== INPUT: DRAG LOOK, SWIPE-KNOCK CARDS, ZOOM, DOUBLE-TAP RECENTER ====================
+    raycastCardAt(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const cardMeshes = this.cardTiles.filter((t) => t.pivot.visible).map((t) => t.mesh);
+      const hits = this.raycaster.intersectObjects(cardMeshes, false);
+      return hits.length > 0 ? hits[0].object.userData.cardId : null;
+    }
+
     bindInput() {
-      const onDown = (x, y) => {
+      this.canvas.addEventListener('pointerdown', (e) => {
         this.pointerDown = true;
         this.pointerMoved = false;
-        this.pointerStart = { x, y };
-        this.lastPointer = { x, y };
-      };
+        this.isSwipingBoard = false;
+        this.swipedCardIds.clear();
+        this.pointerStart = { x: e.clientX, y: e.clientY };
+        this.lastPointer = { x: e.clientX, y: e.clientY };
 
-      const onMove = (x, y) => {
+        // In Board View (not guess mode), pressing on a card enables Left-Click+Drag SWIPE-KNOCK!
+        if (this.cameraMode === 'board' && !this.guessMode && this.lastPhase === 'playing') {
+          const hitId = this.raycastCardAt(e.clientX, e.clientY);
+          if (hitId) {
+            const tile = this.cardTiles.find((t) => t.card.id === hitId);
+            if (tile) {
+              this.isSwipingBoard = true;
+              this.swipeTargetElim = !tile.eliminated;
+              this.swipedCardIds.add(hitId);
+            }
+          }
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
         if (!this.pointerDown) return;
-        const dx = x - this.lastPointer.x;
-        const dy = y - this.lastPointer.y;
-        this.lastPointer = { x, y };
+        const dx = e.clientX - this.lastPointer.x;
+        const dy = e.clientY - this.lastPointer.y;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
 
-        if (Math.hypot(x - this.pointerStart.x, y - this.pointerStart.y) > 8) {
+        if (Math.hypot(e.clientX - this.pointerStart.x, e.clientY - this.pointerStart.y) > 8) {
           this.pointerMoved = true;
         }
 
-        if (this.cameraMode === 'table' || this.cameraMode === 'lobby') {
-          this.panYawOffset = THREE.MathUtils.clamp(this.panYawOffset + dx * 0.0042, -0.82, 0.82);
-          this.panPitchOffset = THREE.MathUtils.clamp(this.panPitchOffset + dy * 0.0022, -0.25, 0.25);
+        if (this.isSwipingBoard && this.pointerMoved) {
+          const hitId = this.raycastCardAt(e.clientX, e.clientY);
+          if (hitId && !this.swipedCardIds.has(hitId)) {
+            this.swipedCardIds.add(hitId);
+            if (this.callbacks.onSwipeCard) {
+              this.callbacks.onSwipeCard(hitId, this.swipeTargetElim);
+            }
+          }
+          return;
         }
-      };
 
-      const onUp = (x, y) => {
+        if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'self') {
+          this.panYawOffset = THREE.MathUtils.clamp(this.panYawOffset + dx * 0.0044, -0.95, 0.95);
+          this.panPitchOffset = THREE.MathUtils.clamp(this.panPitchOffset + dy * 0.0024, -0.28, 0.28);
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
         if (!this.pointerDown) return;
         this.pointerDown = false;
-        if (!this.pointerMoved) {
-          this.handleTap(x, y);
-        }
-      };
 
-      this.canvas.addEventListener('pointerdown', (e) => onDown(e.clientX, e.clientY));
-      window.addEventListener('pointermove', (e) => onMove(e.clientX, e.clientY));
-      window.addEventListener('pointerup', (e) => onUp(e.clientX, e.clientY));
+        // If user dragged across multiple cards, ensure the starting card also flipped!
+        if (this.isSwipingBoard && this.pointerMoved && this.swipedCardIds.size > 1) {
+          const firstId = Array.from(this.swipedCardIds)[0];
+          if (firstId && this.callbacks.onSwipeCard) {
+            this.callbacks.onSwipeCard(firstId, this.swipeTargetElim);
+          }
+          this.isSwipingBoard = false;
+          return;
+        }
+        this.isSwipingBoard = false;
+
+        if (!this.pointerMoved) {
+          const now = Date.now();
+          if (now - this.lastTapTime < 280 && (this.cameraMode === 'table' || this.cameraMode === 'lobby')) {
+            this.recenterCamera();
+            this.lastTapTime = 0;
+            return;
+          }
+          this.lastTapTime = now;
+          this.handleTap(e.clientX, e.clientY);
+        }
+      });
+
+      // Mouse scroll wheel zoom!
+      this.canvas.addEventListener('wheel', (e) => {
+        if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'board') {
+          this.zoomOffset = THREE.MathUtils.clamp(this.zoomOffset + e.deltaY * 0.0012, -0.75, 0.65);
+        }
+      }, { passive: true });
     }
 
     handleTap(clientX, clientY) {
-      if (this.lastPhase !== 'playing' && this.lastPhase !== 'finished') return;
-
       const rect = this.canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -1424,27 +1883,37 @@ window.StuckOnMe3D = (() => {
       );
       this.raycaster.setFromCamera(ndc, this.camera);
 
-      // 1. Check 3D Card Rack first
-      const cardMeshes = this.cardTiles.filter((t) => t.pivot.visible).map((t) => t.mesh);
-      const cardHits = this.raycaster.intersectObjects(cardMeshes, false);
-      if (cardHits.length > 0) {
-        const cardId = cardHits[0].object.userData.cardId;
-        if (cardId && this.callbacks.onCardTap) {
-          // If user tapped a card while zoomed out in table view, either flip directly or zoom in!
-          this.callbacks.onCardTap(cardId);
+      // 1. Check 3D Card Rack
+      if (this.lastPhase === 'playing' || this.lastPhase === 'finished') {
+        const cardMeshes = this.cardTiles.filter((t) => t.pivot.visible).map((t) => t.mesh);
+        const cardHits = this.raycaster.intersectObjects(cardMeshes, false);
+        if (cardHits.length > 0) {
+          const cardId = cardHits[0].object.userData.cardId;
+          if (cardId && this.callbacks.onCardTap) this.callbacks.onCardTap(cardId);
+          return;
         }
-        return;
       }
 
-      // 2. Check 3D Puppets & Forehead Cards
-      const puppetHits = this.raycaster.intersectObjects(this.puppetsGroup.children, true);
-      if (puppetHits.length > 0) {
-        const pid = puppetHits[0].object.userData.playerId;
-        if (pid) {
-          this.focusPlayer(pid);
-          if (this.callbacks.onPuppetTap) {
-            this.callbacks.onPuppetTap(pid);
+      // 2. Check 3D Puppets
+      if (this.lastPhase === 'playing' || this.lastPhase === 'finished') {
+        const puppetHits = this.raycaster.intersectObjects(this.puppetsGroup.children, true);
+        if (puppetHits.length > 0) {
+          const pid = puppetHits[0].object.userData.playerId;
+          if (pid) {
+            this.focusPlayer(pid);
+            if (this.callbacks.onPuppetTap) this.callbacks.onPuppetTap(pid);
+            return;
           }
+        }
+      }
+
+      // 3. Check Interactive Room Toys (Mochi the Cat, Lamp, Record Player!)
+      const toyTargets = [this.mochiGroup, this.lampGroup, this.recordPlayerGroup].filter(Boolean);
+      const toyHits = this.raycaster.intersectObjects(toyTargets, true);
+      if (toyHits.length > 0) {
+        const toy = toyHits[0].object.userData.toy;
+        if (toy && this.callbacks.onRoomToyTap) {
+          this.callbacks.onRoomToyTap(toy);
         }
       }
     }
@@ -1466,35 +1935,74 @@ window.StuckOnMe3D = (() => {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    // ==================== ANIMATION LOOP ====================
+    // ==================== MAIN ANIMATION LOOP ====================
     animate() {
       requestAnimationFrame(() => this.animate());
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this.elapsed += dt;
 
-      // 1. Cozy Lamp gentle sway & warm candlelight flicker
-      if (this.lampGroup) {
-        this.lampGroup.rotation.z = Math.sin(this.elapsed * 0.8) * 0.025;
-        this.lampGroup.rotation.x = Math.cos(this.elapsed * 0.65) * 0.018;
-      }
-      if (this.lampLight) {
-        this.lampLight.intensity = 1.52 + Math.sin(this.elapsed * 3.1) * 0.05;
-      }
-      if (this.dustMotes) {
-        this.dustMotes.rotation.y = this.elapsed * 0.025;
+      // 1. Lighting & Dramatic Red Wrong-Guess Shift
+      if (this.redMoodTimer > 0) {
+        this.redMoodTimer = Math.max(0, this.redMoodTimer - dt);
+        const k = Math.min(1, this.redMoodTimer);
+        this.redBurstLight.intensity = 2.4 * k;
+        this.lampLight.intensity = (this.lampOn ? 1.45 : 0.35) * (1 - 0.6 * k);
+        this.turnSpotlight.color.setHex(0xff4238);
+      } else {
+        this.redBurstLight.intensity = 0;
+        const baseLamp = this.lampOn ? 1.45 : 0.35;
+        this.lampLight.intensity = baseLamp + Math.sin(this.elapsed * 3.1) * 0.04;
+        this.turnSpotlight.color.setHex(0xffd778);
       }
 
-      // 2. Home Preview Puppet gentle charm animation
+      // Cozy room props animations
+      if (this.lampGroup) {
+        this.lampGroup.rotation.z = Math.sin(this.elapsed * 0.75) * 0.02;
+      }
+      if (this.dustMotes) this.dustMotes.rotation.y = this.elapsed * 0.022;
+      if (this.vinylMesh && this.callbacks.isMusicPlaying && this.callbacks.isMusicPlaying()) {
+        this.vinylMesh.rotation.y += dt * 2.2;
+      }
+      if (this.discoSphere && this.partyDiscoBall.visible) {
+        this.discoSphere.rotation.y += dt * 1.1;
+      }
+
+      // Smoothly rotate 3D Red-and-White Turn Arrow toward active player!
+      if (this.turnArrowGroup) {
+        let diff = this.turnArrowTargetAngle - this.turnArrowGroup.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.turnArrowGroup.rotation.y += diff * Math.min(1, dt * 7);
+      }
+
+      // Mochi sleeping breathing & pet animation
+      if (this.mochiCat) {
+        let scaleY = 1 + Math.sin(this.elapsed * 1.6) * 0.04;
+        if (this.mochiPetAnim) {
+          const mt = this.elapsed - this.mochiPetAnim.start;
+          if (mt > this.mochiPetAnim.duration) this.mochiPetAnim = null;
+          else scaleY = 1 + Math.abs(Math.sin(mt * 12)) * 0.16;
+        }
+        this.mochiCat.scale.set(1, scaleY, 1);
+      }
+
+      // 2. Home Preview Puppet + Hinged Jaw Animation
       if (this.homePuppetEntry && this.homePuppetEntry.root.visible) {
         const h = this.homePuppetEntry;
-        h.headGroup.rotation.y = Math.sin(this.elapsed * 1.2) * 0.22;
-        h.headGroup.rotation.z = Math.sin(this.elapsed * 1.8) * 0.06;
-        h.puppetBodyRoot.position.y = Math.sin(this.elapsed * 2.4) * 0.03;
-        h.leftArm.rotation.x = Math.sin(this.elapsed * 2.6) * 0.14;
-        h.rightArm.rotation.x = -Math.sin(this.elapsed * 2.6) * 0.14;
+        h.headGroup.rotation.y = Math.sin(this.elapsed * 1.1) * 0.22;
+        h.puppetBodyRoot.position.y = Math.sin(this.elapsed * 2.3) * 0.03;
+        h.jawPivot.rotation.x = Math.max(0, Math.sin(this.elapsed * 2.5) - 0.65) * 0.55;
       }
 
-      // 3. Animate Seated 3D Puppets & Project 2D Nameplates
+      // Self Puppet animation when in 'self' (C key) camera mode
+      if (this.selfPuppetEntry && this.selfPuppetEntry.root.visible) {
+        const s = this.selfPuppetEntry;
+        s.headGroup.rotation.y = Math.sin(this.elapsed * 1.3) * 0.18;
+        s.puppetBodyRoot.position.y = Math.sin(this.elapsed * 2.5) * 0.03;
+        s.balloonsGroup.position.y = 2.55 + Math.sin(this.elapsed * 2.2) * 0.08;
+      }
+
+      // 3. Animate Seated 3D Puppets (with Muppet Hinged Jaw!) & Project Labels
       let spotlightActive = false;
       const projVec = new THREE.Vector3();
       const w = window.innerWidth;
@@ -1504,39 +2012,58 @@ window.StuckOnMe3D = (() => {
         const t = this.elapsed + entry.phaseOffset;
         const isTurn = this.lastPhase === 'playing' && this.activeTurnId === pid;
 
+        // Swell-before-burst bounce
+        if (entry.burstSwell > 0) {
+          entry.burstSwell = Math.max(0, entry.burstSwell - dt);
+          const sw = 1 + Math.sin((entry.burstSwell / 0.35) * Math.PI) * 0.38;
+          entry.puppetBodyRoot.scale.setScalar(sw);
+        } else {
+          entry.puppetBodyRoot.scale.setScalar(1);
+        }
+
         if (entry.exploded) {
-          entry.headGroup.rotation.z = 0.34;
+          entry.headGroup.rotation.z = 0.35;
           entry.headGroup.rotation.x = -0.22;
+          entry.jawPivot.rotation.x = 0.26;
           entry.puppetBodyRoot.position.y = -0.05;
         } else {
-          // Lively idle breathing + excited bounce on speaker's turn!
-          const bounceAmp = isTurn ? 0.075 : 0.022;
+          const bounceAmp = isTurn ? 0.07 : 0.022;
           const bounceSpeed = isTurn ? 5.2 : 2.1;
           entry.puppetBodyRoot.position.y = Math.sin(t * bounceSpeed) * bounceAmp;
 
           let headYaw = Math.sin(t * 0.9) * 0.12;
           let headPitch = Math.sin(t * 1.5) * 0.04;
           let headRoll = Math.sin(t * 1.3) * 0.045;
+          // Active speaker's Muppet jaw flaps playfully!
+          let jawOpen = isTurn ? Math.max(0, Math.sin(t * 9.5)) * 0.24 : 0;
 
-          // Reaction gesture override
           if (entry.reactAnim) {
             const rt = this.elapsed - entry.reactAnim.start;
             if (rt > entry.reactAnim.duration) {
               entry.reactAnim = null;
             } else if (entry.reactAnim.type === 'yes') {
               headPitch = Math.sin(rt * 16) * 0.28;
-            } else if (entry.reactAnim.type === 'no') {
+              jawOpen = 0.25;
+            } else if (entry.reactAnim.type === 'nope') {
               headYaw = Math.sin(rt * 16) * 0.36;
-            } else if (entry.reactAnim.type === 'maybe') {
-              headRoll = 0.26 * Math.sin(rt * 4);
-            } else if (entry.reactAnim.type === 'laugh') {
+              jawOpen = 0.18;
+            } else if (entry.reactAnim.type === 'haha' || entry.reactAnim.type === 'bravo') {
               entry.puppetBodyRoot.position.y = Math.abs(Math.sin(rt * 14)) * 0.12;
+              jawOpen = Math.abs(Math.sin(rt * 16)) * 0.36;
+            } else if (entry.reactAnim.type === 'what') {
+              headRoll = 0.28 * Math.sin(rt * 6);
+              jawOpen = 0.34;
+            } else {
+              headRoll = 0.22 * Math.sin(rt * 4);
+              jawOpen = 0.12;
             }
           }
 
           entry.headGroup.rotation.set(headPitch, headYaw, headRoll);
-          entry.leftArm.rotation.x = isTurn ? Math.sin(t * 7.5) * 0.35 : Math.sin(t * 1.6) * 0.06;
-          entry.rightArm.rotation.x = isTurn ? -Math.sin(t * 7.5) * 0.35 : -Math.sin(t * 1.6) * 0.06;
+          entry.jawPivot.rotation.x = jawOpen;
+          entry.leftArm.rotation.x = isTurn ? Math.sin(t * 7.5) * 0.34 : Math.sin(t * 1.6) * 0.06;
+          entry.rightArm.rotation.x = isTurn ? -Math.sin(t * 7.5) * 0.34 : -Math.sin(t * 1.6) * 0.06;
+          entry.balloonsGroup.position.y = 2.55 + Math.sin(t * 2.2) * 0.08;
         }
 
         if (isTurn) {
@@ -1547,14 +2074,12 @@ window.StuckOnMe3D = (() => {
           );
         }
 
-        // Project 3D position above puppet's forehead card onto 2D screen for nameplate
         if (entry.labelEl) {
           const showLabels = this.cameraMode === 'table' || this.cameraMode === 'lobby';
           if (!showLabels) {
             entry.labelEl.style.opacity = '0';
-            entry.labelEl.style.pointerEvents = 'none';
           } else {
-            projVec.copy(entry.root.position).add(new THREE.Vector3(0, entry.foreheadCard.visible ? 3.45 : 2.95, 0));
+            projVec.copy(entry.root.position).add(new THREE.Vector3(0, entry.foreheadCard.visible ? 3.42 : 2.95, 0));
             projVec.project(this.camera);
             if (projVec.z < 1 && projVec.x > -1.05 && projVec.x < 1.05 && projVec.y > -1 && projVec.y < 1) {
               const sx = (projVec.x * 0.5 + 0.5) * w;
@@ -1568,15 +2093,34 @@ window.StuckOnMe3D = (() => {
         }
       }
 
+      // Project Mochi Zzz tag
+      if (this.mochiLabelEl) {
+        const showMochiTag = this.cameraMode === 'table';
+        if (!showMochiTag) {
+          this.mochiLabelEl.style.opacity = '0';
+        } else {
+          projVec.copy(this.mochiGroup.position).add(new THREE.Vector3(0, 1.75, 0));
+          projVec.project(this.camera);
+          if (projVec.z < 1 && projVec.x > -0.95 && projVec.x < 0.95 && projVec.y > -0.85 && projVec.y < 0.85) {
+            const sx = (projVec.x * 0.5 + 0.5) * w;
+            const sy = (-projVec.y * 0.5 + 0.5) * h;
+            this.mochiLabelEl.style.opacity = '0.9';
+            this.mochiLabelEl.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+          } else {
+            this.mochiLabelEl.style.opacity = '0';
+          }
+        }
+      }
+
       if (this.turnSpotlight) {
-        const targetInt = spotlightActive ? 1.65 : 0;
+        const targetInt = spotlightActive ? 1.7 : 0;
         this.turnSpotlight.intensity += (targetInt - this.turnSpotlight.intensity) * dt * 5;
       }
 
-      // 4. Animate 24 Physical 3D Flipping Cards on Tabletop Rack (smooth in-place 180° flip + hop!)
+      // 4. Animate 24 Physical 3D Cards (smooth 180° in-place flip + hop, zero clipping!)
       for (let i = 0; i < this.cardTiles.length; i++) {
         const tile = this.cardTiles[i];
-        tile.mesh.rotation.y += (tile.targetFlipY - tile.mesh.rotation.y) * Math.min(1, dt * 14);
+        tile.mesh.rotation.y += (tile.targetFlipY - tile.mesh.rotation.y) * Math.min(1, dt * 15);
         const flipProgress = Math.sin(Math.min(Math.PI, Math.abs(tile.mesh.rotation.y)));
         const targetY = tile.eliminated
           ? tile.baseY - 0.022
@@ -1587,7 +2131,7 @@ window.StuckOnMe3D = (() => {
         tile.pivot.position.y += (hopY - tile.pivot.position.y) * Math.min(1, dt * 12);
       }
 
-      // 5. Update 3D Explosion & Confetti Particles
+      // 5. Update 3D Cotton Burst & Confetti Particles
       for (let i = this.fxParticles.length - 1; i >= 0; i--) {
         const p = this.fxParticles[i];
         p.life += dt;
@@ -1602,39 +2146,40 @@ window.StuckOnMe3D = (() => {
         p.mesh.rotation.y += p.rotVel.y * dt;
         p.mesh.rotation.z += p.rotVel.z * dt;
 
-        // Bounce felt scraps off the wooden round table surface!
-        if (!p.isSmoke && p.mesh.position.y < this.tableTopY + 0.04) {
+        if (p.mesh.position.y < this.tableTopY + 0.04) {
           p.mesh.position.y = this.tableTopY + 0.04;
           p.vel.y *= -0.35;
           p.vel.x *= 0.72;
           p.vel.z *= 0.72;
         }
-        if (p.isSmoke) {
-          p.mesh.scale.addScalar(dt * 0.65);
-        }
         const fade = 1 - p.life / p.maxLife;
         p.mesh.material.opacity = Math.min(1, fade * 1.4);
       }
 
-      // 6. Smooth Camera Damping + Drag Look + Screen Shake
+      // 6. Camera Damping + Drag Look + Scroll Zoom + Shake
       const desiredPos = this.cameraPosTarget.clone();
       const desiredLook = this.cameraLookTarget.clone();
 
       if (this.cameraMode === 'home') {
-        desiredPos.x = Math.sin(this.elapsed * 0.35) * 0.9;
-        desiredPos.y = 3.05 + Math.sin(this.elapsed * 0.5) * 0.08;
-      } else if (this.cameraMode === 'table' || this.cameraMode === 'lobby') {
-        desiredLook.x += -Math.sin(this.panYawOffset) * 3.1;
+        desiredPos.x = Math.sin(this.elapsed * 0.35) * 0.85;
+        desiredPos.y = 3.15 + Math.sin(this.elapsed * 0.5) * 0.07;
+      } else if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'self') {
+        desiredLook.x += -Math.sin(this.panYawOffset) * 3.4;
         desiredLook.y += this.panPitchOffset * 1.4;
         desiredPos.x += Math.sin(this.panYawOffset) * 0.45;
       }
 
-      this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-      this.currentLook.lerp(desiredLook, Math.min(1, dt * 7.5));
+      if (this.zoomOffset !== 0) {
+        const dir = desiredLook.clone().sub(desiredPos).normalize();
+        desiredPos.addScaledVector(dir, -this.zoomOffset);
+      }
+
+      this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.8));
+      this.currentLook.lerp(desiredLook, Math.min(1, dt * 7.8));
 
       if (this.shakeTime > 0) {
         this.shakeTime -= dt;
-        const s = this.shakeIntensity * (this.shakeTime / 0.55);
+        const s = this.shakeIntensity * (this.shakeTime / 0.6);
         this.camera.position.x += (Math.random() - 0.5) * s;
         this.camera.position.y += (Math.random() - 0.5) * s;
       }

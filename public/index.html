@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#3c2315" />
+  <meta name="theme-color" content="#3c2618" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="贴我头上 3D" />
-  <title>贴我头上 3D · Stuck On Me 手机联机版</title>
+  <meta name="apple-mobile-web-app-title" content="Stuck On Me 3D" />
+  <title>Stuck On Me 3D · 贴我头上</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
@@ -17,38 +17,40 @@
   <!-- Full-Screen 3D WebGL Cottage Scene -->
   <canvas id="scene-canvas" class="scene-canvas"></canvas>
 
-  <!-- 3D Projected Nameplates & Speech Bubbles -->
+  <!-- 3D Projected Nameplates, Mochi Zzz & Speech Bubbles -->
   <div id="scene-labels" class="scene-labels" aria-hidden="true"></div>
 
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- ==================== SCREEN 1: HOME (OVER LIVE 3D PUPPET) ==================== -->
+  <!-- Official Torn-Paper Top Result Banner (Green for Correct / Coral-Red for Wrong / Drumroll) -->
+  <div id="result-banner" class="result-banner hidden" role="status"></div>
+
+  <!-- ==================== SCREEN 1: HOME ==================== -->
   <main id="screen-home" class="screen overlay-screen active">
     <div class="home-layout">
       <header class="home-title-float">
-        <div class="wood-sign compact-sign">
-          <h1>贴我头上 <span class="badge-3d">3D</span></h1>
-          <p class="subtitle">STUCK ON ME · 乡村木屋毛毡派对</p>
+        <div class="torn-sign">
+          <h1>STUCK ON ME <span class="badge-3d">3D</span></h1>
+          <p class="subtitle">贴我头上 · 原版 3D 乡村木屋毛毡派对</p>
         </div>
       </header>
 
-      <!-- Transparent window showing live 3D puppet seated at the round table! -->
       <div class="stage-spacer-home"></div>
 
-      <section class="felt-panel home-card interactive">
+      <section class="parchment-panel home-card interactive">
         <div class="field-row-compact">
           <input
             id="input-name"
             type="text"
             maxlength="12"
-            placeholder="输入你的昵称（例如：圆桌小熊）"
+            placeholder="输入你的昵称（例如：小番茄、阿明）"
             autocomplete="nickname"
           />
         </div>
 
         <div class="field-group compact">
-          <span class="field-label">点选切换上方 3D 毛毡玩偶</span>
+          <span class="field-label">挑选 8 位官方毛毡布偶（上方 3D 实时预览）</span>
           <div id="avatar-picker" class="avatar-picker-row"></div>
         </div>
 
@@ -71,66 +73,64 @@
         </div>
 
         <footer class="home-footer-inline">
-          <button id="btn-open-rules-home" class="link-btn dark">📖 怎么玩？</button>
+          <button id="btn-open-rules-home" class="link-btn">📖 玩法与快捷键</button>
           <span class="dot">·</span>
-          <button id="btn-open-pwa-tip" class="link-btn dark">📲 添加到桌面</button>
+          <button id="btn-open-pwa-tip" class="link-btn">📲 添加到手机桌面</button>
         </footer>
       </section>
     </div>
   </main>
 
-  <!-- ==================== SCREEN 2: LOBBY (LIVE 3D TABLE + DRAWER) ==================== -->
+  <!-- ==================== SCREEN 2: LOBBY ==================== -->
   <main id="screen-lobby" class="screen overlay-screen">
     <header class="top-bar interactive">
       <button id="btn-leave-lobby" class="icon-btn" title="退出房间">←</button>
       <div class="top-bar-center">
-        <span class="room-code-pill">房号 <strong id="lobby-room-code">----</strong></span>
+        <span class="torn-chip">房号 <strong id="lobby-room-code">----</strong></span>
         <span id="lobby-count-badge" class="pill-badge">1 / 8 人</span>
       </div>
       <div class="top-bar-right">
-        <button id="btn-copy-link" class="btn btn-gold btn-xs">📋 邀请</button>
+        <button id="btn-copy-link" class="btn btn-gold btn-xs">📋 邀请好友</button>
         <button id="btn-mute-lobby" class="icon-btn mute-btn" title="音效开关">🔊</button>
-        <button id="btn-rules-lobby" class="icon-btn rules-btn" title="规则说明">?</button>
+        <button id="btn-rules-lobby" class="icon-btn rules-btn" title="玩法说明">?</button>
       </div>
     </header>
 
-    <!-- Open window onto the live 3D round table where friends pop into chairs! -->
     <div class="lobby-3d-viewport">
-      <div class="stage-drag-tip">👆 拖动可环视圆桌 · 好友入座会实时出现在 3D 椅子上</div>
+      <div class="stage-drag-tip">👆 拖动环视木屋 · 点右后方 Mochi 小猫可撸猫 · 点唱片机放音乐</div>
     </div>
 
-    <!-- Collapsible / scrollable bottom settings drawer -->
     <section class="lobby-drawer interactive">
       <div class="lobby-drawer-scroll">
         <div class="lobby-invite-strip">
-          <span class="invite-mini-tip">🎙️ 建议开着微信/QQ语音一起玩</span>
+          <span class="invite-mini-tip">🎙️ 配合微信/QQ语音开麦最还原！</span>
           <div class="invite-mini-btns">
-            <button id="btn-change-my-avatar" class="chip-btn dark">🧸 换玩偶</button>
+            <button id="btn-change-my-avatar" class="chip-btn dark">🧸 换布偶</button>
             <button id="btn-copy-code" class="chip-btn dark">复制房号</button>
           </div>
         </div>
 
         <div class="drawer-block">
           <div class="section-head">
-            <h2>💥 猜错惩罚</h2>
+            <h2>🎈 生命模式</h2>
             <span id="host-setting-hint" class="section-sub">房主可调</span>
           </div>
           <div class="mode-toggle" id="lives-mode-toggle">
             <button class="mode-chip active" data-lives="1">
-              <strong>💥 经典一击爆头</strong>
-              <small>猜错玩偶 3D 炸飞</small>
+              <strong>💥 标准爆棉模式</strong>
+              <small>每局 1 次猜测，猜错原地爆白棉</small>
             </button>
-            <button class="mode-chip" data-lives="2">
-              <strong>❤️ 欢乐两条命</strong>
-              <small>错一次排除，二次再爆</small>
+            <button class="mode-chip" data-lives="3">
+              <strong>🎈 3气球生命模式</strong>
+              <small>猜错戳破 1 个气球，3 球全破才出局</small>
             </button>
           </div>
         </div>
 
         <div class="drawer-block">
           <div class="section-head">
-            <h2>🃏 主题卡包</h2>
-            <span class="section-sub">每局 24 张 3D 翻牌</span>
+            <h2>🃏 选择主题卡包</h2>
+            <span class="section-sub">胡桃木 24 格牌板</span>
           </div>
           <div id="deck-list" class="deck-grid"></div>
         </div>
@@ -142,73 +142,114 @@
             🚀 开始游戏
           </button>
           <button id="btn-start-practice" class="btn btn-wood btn-sm">
-            🧸 只有我一人？点此 3D 单人试玩体验
+            🧸 单人练习体验（加 3 只官方布偶 Bot）
           </button>
         </div>
         <div id="guest-wait-banner" class="wait-banner hidden">
-          ⏳ 等待房主选好卡包后开始游戏...
+          ⏳ 等待房主挑选卡包并开始游戏...
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ==================== SCREEN 3: IN-GAME (PURE 3D HUD) ==================== -->
+  <!-- ==================== SCREEN 3: IN-GAME (FAITHFUL TORN-PAPER HUD) ==================== -->
   <main id="screen-game" class="screen overlay-screen">
+    <!-- Top HUD: Center Turn Status + Right Timer/Help/Mute -->
     <header class="hud-top interactive">
-      <div class="top-bar compact glass-bar">
-        <div class="game-top-left">
-          <span id="game-room-chip" class="room-chip">----</span>
+      <div class="hud-top-row">
+        <div class="hud-top-left">
+          <span id="game-room-chip" class="torn-chip sm">----</span>
           <span id="game-deck-chip" class="deck-chip">🐾 可爱动物园</span>
-          <span class="remain-chip">剩 <strong id="remaining-count">24</strong>/24</span>
         </div>
-        <div class="top-bar-right">
+
+        <div class="hud-top-right">
+          <span id="turn-timer-pill" class="torn-chip timer-chip" title="本回合倒计时">⏳ 120</span>
+          <button id="btn-music-game" class="icon-btn" title="唱片机音乐开关">🎵</button>
           <button id="btn-back-lobby-game" class="icon-btn hidden" title="返回大厅">🏠</button>
           <button id="btn-mute-game" class="icon-btn mute-btn" title="音效开关">🔊</button>
-          <button id="btn-rules-game" class="icon-btn rules-btn" title="规则说明">?</button>
+          <button id="btn-rules-game" class="icon-btn rules-btn" title="玩法与快捷键">?</button>
         </div>
       </div>
 
-      <div id="turn-pill" class="turn-pill">准备中...</div>
+      <!-- Authentic Center Turn Header & Sub-instruction -->
+      <div id="turn-header-box" class="turn-header-box">
+        <div id="turn-title" class="turn-title">准备中...</div>
+        <div id="turn-sub" class="turn-sub">看看大家额头上的牌，大声回答是或否</div>
+      </div>
     </header>
 
-    <!-- Pure 3D Touch Zone (drags pan camera, taps hit 3D cards & 3D puppets!) -->
+    <!-- Pure 3D Interactive Stage -->
     <div class="game-3d-spacer">
-      <div id="camera-hint-badge" class="camera-hint-badge">👆 拖动环视圆桌 · 点玩偶放大额头牌</div>
+      <div id="camera-hint-badge" class="camera-hint-badge">👆 拖动环视 · 双击回正 · 点玩偶放大额头牌 · 点 Mochi 撸猫</div>
     </div>
 
+    <!-- Bottom HUD: Left Score & Party Meter + Right/Center Controls -->
     <footer class="hud-bottom interactive">
-      <div id="guess-mode-banner" class="guess-banner hidden">
-        <span>🎯 <strong>猜词模式</strong>：点桌上发光 3D 卡牌锁定答案！</span>
-        <button id="btn-cancel-guess" class="btn btn-outline btn-xs">取消</button>
-      </div>
-      <!-- Reaction pills (shown in Table View) -->
-      <div class="react-row glass-pills" id="react-row">
-        <button class="react-btn" data-react="yes">✅ 是</button>
-        <button class="react-btn" data-react="no">❌ 不是</button>
-        <button class="react-btn" data-react="maybe">🤔 不好说</button>
-        <button class="react-btn" data-react="laugh">😂</button>
-        <button class="react-btn" data-react="shock">😱</button>
+      <!-- Last Card Standing Auto-Prompt -->
+      <div id="last-card-prompt" class="last-card-banner hidden">
+        <span>✨ 只剩最后 1 张 <strong id="last-card-name">大熊猫</strong>！直接锁定猜测吗？</span>
+        <button id="btn-last-card-guess" class="btn btn-gold btn-xs">🎯 锁定！</button>
       </div>
 
-      <!-- Board filter tools (shown in Board View) -->
+      <!-- Guess Mode Prompt -->
+      <div id="guess-mode-banner" class="guess-banner hidden">
+        <span>🎯 <strong>猜词模式</strong>：点击胡桃木牌板上任意发光的卡牌（鼓点揭晓！）</span>
+        <button id="btn-cancel-guess" class="btn btn-outline btn-xs">取消</button>
+      </div>
+
+      <!-- Status Strip: Official Score Badge + Party 0/3 Bar + Balloons -->
+      <div class="status-strip">
+        <div class="torn-score-badge">
+          <span>⭐ <strong id="my-points">0</strong> pts</span>
+          <span class="sep">|</span>
+          <span>剩 <strong id="remaining-count">24</strong>/24</span>
+          <span id="my-balloons-badge" class="balloons-badge hidden">🎈🎈🎈</span>
+        </div>
+
+        <div class="party-meter-box" title="猜中累积派对热度，解锁 3D 彩带/迪斯科球/蛋糕！">
+          <span class="party-label">🎉 派对 <strong id="party-level-text">0/3</strong></span>
+          <div class="party-bar-bg">
+            <div id="party-bar-fill" class="party-bar-fill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Emotes (6 Official) & 4 Official Answers Strip (Table / Self View) -->
+      <div class="react-row glass-pills" id="react-row">
+        <button class="react-btn ans" data-react="yes">✅ 是</button>
+        <button class="react-btn ans" data-react="nope">❌ 不是</button>
+        <button class="react-btn ans" data-react="sortof">🤷 算吧</button>
+        <button class="react-btn ans" data-react="noidea">🤔 不知道</button>
+        <span class="pill-sep"></span>
+        <button class="react-btn" data-react="haha" title="快捷键 1">😂 哈哈</button>
+        <button class="react-btn" data-react="bravo" title="快捷键 4">👏 太棒</button>
+        <button class="react-btn" data-react="what" title="快捷键 5">❓ 啥?!</button>
+        <button class="react-btn" data-react="ugh" title="快捷键 6">😩 呃…</button>
+      </div>
+
+      <!-- Board Tools & Official Walnut-Gold Circular Buttons (Board View) -->
       <div class="board-tools-row glass-pills hidden" id="board-tools-row">
-        <span class="tools-tip">点击 3D 卡牌翻倒排除</span>
+        <span class="tools-tip">👆 点击或按住划过连拍翻倒</span>
         <div class="board-tools">
           <button id="btn-filter-alive" class="chip-btn">仅看剩余</button>
-          <button id="btn-reset-board" class="chip-btn">全部翻回</button>
+          <button id="btn-reset-board" class="walnut-circle-btn" title="全部重新立起">↺</button>
+          <button id="btn-board-guess-circle" class="walnut-circle-btn gold" title="我要猜词">?</button>
         </div>
       </div>
 
       <!-- Main Bottom Action Dock -->
       <div class="action-dock">
         <button id="btn-toggle-camera" class="btn btn-wood dock-cam-btn">
-          🃏 低头翻牌板
+          🎴 翻牌板
         </button>
-        <button id="btn-next-turn" class="btn btn-secondary dock-turn-btn hidden">
-          下一位 →
+        <button id="btn-self-camera" class="btn btn-outline dock-self-btn" title="快捷键 C：看看自己的玩偶与气球">
+          👤 看自己
+        </button>
+        <button id="btn-next-turn" class="btn btn-secondary dock-turn-btn hidden" title="快捷键 N：结束提问">
+          过/下一位 →
         </button>
         <button id="btn-toggle-guess" class="btn btn-gold dock-guess-btn">
-          🎯 我要猜词
+          🎯 猜词
         </button>
       </div>
     </footer>
@@ -218,40 +259,30 @@
 
   <!-- Confirm Guess Modal -->
   <div id="modal-confirm-guess" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel">
+    <div class="modal-card parchment-panel">
       <div class="modal-emoji" id="confirm-guess-emoji">🐼</div>
       <h3>锁定最终猜测？</h3>
       <p class="modal-desc">
-        你确定自己额头上贴的是 <strong id="confirm-guess-name">大熊猫</strong> 吗？
+        确定你额头上贴的是 <strong id="confirm-guess-name">大熊猫</strong> 吗？<br/>
+        <small>确认后将奏响悬念鼓点 🥁 公开揭晓！</small>
       </p>
-      <p id="confirm-guess-warn" class="warn-note">⚠️ 猜错你的 3D 毛毡玩偶就会「嘭」地炸掉哦！</p>
+      <p id="confirm-guess-warn" class="warn-note">⚠️ 猜错你的毛毡布偶就会膨胀炸成漫天白棉！</p>
       <div class="modal-actions">
         <button id="btn-confirm-guess-cancel" class="btn btn-outline">再想想</button>
-        <button id="btn-confirm-guess-ok" class="btn btn-danger">💥 就是它！</button>
+        <button id="btn-confirm-guess-ok" class="btn btn-danger">🥁 锁定揭晓！</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Boom Explosion Announcement Modal -->
-  <div id="modal-boom" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel boom-card">
-      <div class="boom-burst">💥 嘭！！</div>
-      <div id="boom-puppet-wrap" class="boom-puppet"></div>
-      <h3 id="boom-title">有人爆掉了！</h3>
-      <p id="boom-desc" class="modal-desc"></p>
-      <button id="btn-close-boom" class="btn btn-primary">哈哈哈 知道了</button>
     </div>
   </div>
 
   <!-- Round Finished / Victory Modal -->
   <div id="modal-finish" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel finish-card">
-      <div class="finish-crown" id="finish-icon">🎉</div>
+    <div class="modal-card parchment-panel finish-card">
+      <div class="finish-crown" id="finish-icon">👑</div>
       <h2 id="finish-title">本局结束！</h2>
       <p id="finish-subtitle" class="modal-desc"></p>
 
       <div class="reveal-box">
-        <div class="reveal-title">🃏 全员额头卡牌大揭秘</div>
+        <div class="reveal-title">🃏 全员额头卡牌 & 积分榜</div>
         <div id="finish-reveal-list" class="reveal-list"></div>
       </div>
 
@@ -265,26 +296,27 @@
 
   <!-- Inspect Forehead Card Modal -->
   <div id="modal-inspect" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel inspect-card">
+    <div class="modal-card parchment-panel inspect-card">
       <div class="inspect-owner" id="inspect-owner">TA 额头上贴着</div>
       <div class="inspect-big-card">
         <div class="inspect-emoji" id="inspect-emoji">🐼</div>
         <div class="inspect-name" id="inspect-name">大熊猫</div>
-        <div class="inspect-hint" id="inspect-hint">提示：黑白配色</div>
+        <div class="inspect-hint" id="inspect-hint">特征小提示：黑白配色</div>
       </div>
       <button id="btn-close-inspect" class="btn btn-primary">关闭</button>
     </div>
   </div>
 
-  <!-- Rules Modal -->
+  <!-- Rules & Controls Modal -->
   <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel rules-card">
-      <h3>📖 怎么玩《贴我头上 3D》</h3>
+    <div class="modal-card parchment-panel rules-card">
+      <h3>📖《Stuck On Me 3D》玩法与操作</h3>
       <ol class="rules-list">
-        <li><strong>圆桌面对面</strong>：进入 3D 乡村木屋圆桌，每人额头贴一张牌，<strong>你能看见对面所有玩偶额头上的牌，唯独看不到自己的</strong>。</li>
-        <li><strong>左右滑动 & 点击查看</strong>：在 3D 场景中左右滑动即可环视圆桌，点任意玩偶可放大看清 TA 额头上的牌！</li>
-        <li><strong>低头翻 3D 牌板</strong>：点左下角<strong>「🃏 低头翻牌板」</strong>低头看向你面前的 24 张实体 3D 卡牌，点击卡牌即可翻倒排除！</li>
-        <li><strong>大胆猜词</strong>：觉得稳了点<strong>「🎯 我要猜词」</strong>锁定一张发光卡牌——猜中戴上 3D 金皇冠获胜，猜错玩偶就会<strong>💥 嘭地原地炸飞</strong>！</li>
+        <li><strong>开局先扫额头</strong>：桌上每个人额头都用胶带贴了一张卡，先把别人额头上的卡在自己牌板上拍倒排除！</li>
+        <li><strong>划动连拍翻牌</strong>：切到「🃏 翻牌板」后，既可单击翻牌，也可<strong>按住划过一排卡牌批量翻倒</strong>；只剩最后 1 张时会自动弹出锁定提示！</li>
+        <li><strong>鼓点揭晓 & 派对进度</strong>：猜中得 <strong>+5 分</strong>（3 问内快速猜中再加 <strong>+2 分</strong>），填满派对进度 1→3 级将依次解锁 3D 彩带、迪斯科球和派对蛋糕；全员爆掉则由 <strong>Mochi 小猫夺走皇冠</strong>！</li>
+        <li><strong>房间小彩蛋</strong>：点右后方酒红沙发上的 <strong>🐱 Mochi 小猫</strong>可以撸猫；点右侧 <strong>🎵 唱片机</strong>放温馨 BGM；点吊灯开关灯光！</li>
+        <li><strong>电脑端快捷键</strong>：<code>C</code> 切换圆桌/自己视角 · <code>N</code> 过回合 · <code>Home</code>/双击回正 · 滚轮缩放 · <code>1–6</code> 快捷表情。</li>
       </ol>
       <button id="btn-close-rules" class="btn btn-primary">明白啦！</button>
     </div>
@@ -292,12 +324,12 @@
 
   <!-- PWA Install Tip Modal -->
   <div id="modal-pwa" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card felt-panel rules-card">
-      <h3>📲 像原生 App 一样全屏玩</h3>
+    <div class="modal-card parchment-panel rules-card">
+      <h3>📲 添加到手机桌面全屏畅玩</h3>
       <div class="pwa-steps">
-        <p><strong>🍎 iPhone / iPad (Safari)：</strong><br/>点击底部「分享」⬆️ → 选择「添加到主屏幕」，即可全屏畅玩 3D 版！</p>
-        <p><strong>🤖 安卓手机 (Chrome / Edge / 夸克)：</strong><br/>点击右上角菜单 ⋮ → 选择「添加到主屏幕」或「安装应用」。</p>
-        <p><strong>💬 微信内打开：</strong><br/>强烈建议点右上角 ⋯ 选择「在默认浏览器中打开」，3D 画面更流畅且不掉线！</p>
+        <p><strong>🍎 iPhone / iPad (Safari)：</strong><br/>点底部「分享」⬆️ →「添加到主屏幕」，全屏体验如原生 App！</p>
+        <p><strong>🤖 安卓手机 (Chrome / Edge / 夸克)：</strong><br/>点菜单 ⋮ →「添加到主屏幕」或「安装应用」。</p>
+        <p><strong>💬 微信内打开：</strong><br/>建议点右上角 ⋯ 选择「在默认浏览器中打开」，3D 更丝滑且切后台不断连！</p>
       </div>
       <button id="btn-close-pwa" class="btn btn-primary">好的</button>
     </div>
