@@ -1,5 +1,14 @@
-const CACHE_NAME = 'stuck-on-me-v1';
-const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'stuck-on-me-3d-v3';
+const ASSETS = [
+  '/',
+  '/index.html',
+  '/style.css',
+  '/vendor/three.min.js',
+  '/scene3d.js',
+  '/app.js',
+  '/manifest.json',
+  '/icon.svg'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
