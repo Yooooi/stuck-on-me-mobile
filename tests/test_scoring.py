@@ -96,6 +96,12 @@ class FinalTurnTests(AioHTTPTestCase):
         await self.read(self.guest, "game_started")
         self.room = ROOMS[code]
         self.a, self.b = self.room.human_players()
+        # Keep the host first for these scenarios, regardless of the random starting seat.
+        if self.room.current_turn_id != self.a.id:
+            await self.guest.send_json(dict(type="next_turn", turnId=self.room.turn_id))
+            for ws in (self.host, self.guest):
+                state = await self.read(ws, "room_state")
+                self.assertEqual(state["currentTurnId"], self.a.id)
 
     async def asyncTearDown(self):
         await self.guest.close()
@@ -155,12 +161,44 @@ class FinalTurnTests(AioHTTPTestCase):
         self.assertEqual(end["finishReason"], "timeout")
         self.assertEqual(self.b.points, 0)
 
-    async def test_guesses_during_reveal_keep_arrival_order(self):
+    async def test_guesses_during_reveal_are_not_queued(self):
         await self.host.send_json(dict(type="make_guess", cardId=self.a.card["id"]))
         await self.read(self.guest, "guess_drumroll")
         await self.guest.send_json(dict(type="make_guess", cardId=self.b.card["id"], instant=True))
+        await self.read(self.guest, "error")
         await self.read(self.guest,"guess_result")
+        state = await self.read(self.guest, "room_state")
+        self.assertEqual(state["currentTurnId"], self.b.id)
+        self.assertEqual((self.a.points, self.b.points), (7, 0))
+        await self.guest.send_json(dict(type="make_guess", cardId=self.b.card["id"],
+                                        turnId=state["turnId"], instant=True))
         result = await self.read(self.guest,"guess_result")
         self.assertEqual(result["guessRank"], 2)
         self.assertEqual((self.a.points, self.b.points), (7, 5))
+
+    async def test_only_current_player_can_guess_including_host(self):
+        first = self.room.turn_id
+        for active, other, player in [(self.host, self.guest, self.b), (self.guest, self.host, self.a)]:
+            await other.send_json(dict(type="make_guess", cardId=player.card["id"],
+                                       turnId=self.room.turn_id, instant=True))
+            await self.read(other, "error")
+            self.assertEqual((player.points, player.lives), (0, 1))
+            await active.send_json(dict(type="next_turn", turnId=self.room.turn_id))
+            for ws in (self.host, self.guest):
+                await self.read(ws, "room_state")
+        self.assertEqual(self.room.current_turn_id, self.a.id)
+        # An old confirmation is invalid even when the same seat is active again.
+        await self.host.send_json(dict(type="make_guess", cardId=self.a.card["id"], turnId=first, instant=True))
+        await self.read(self.host, "error")
+        self.assertEqual(self.a.points, 0)
+        await self.enter_final()
+
+    async def test_normal_turn_deadline_rejects_late_guess(self):
+        self.room.turn_deadline = time.monotonic() - .01
+        await self.host.send_json(dict(type="make_guess", cardId=self.a.card["id"],
+                                      turnId=self.room.turn_id, instant=True))
+        state = await self.read(self.host, "room_state")
+        self.assertEqual(state["currentTurnId"], self.b.id)
+        self.assertIsNone(state["finalPlayerId"])
+        self.assertEqual((self.a.points, self.a.lives), (0, 1))
 

@@ -225,6 +225,7 @@
     const key = room.code + '/' + room.turnId;
     const deadline = Date.now() + (room.turnRemainingMs ?? room.turnRemaining * 1000);
     if (state.countdownKey !== key) {
+      setGuessMode(false);
       state.countdownKey = key;
       state.deadline = deadline;
       state.passSent = null;
@@ -245,10 +246,7 @@
     }
     if (!seconds) {
       $('btn-next-turn').disabled = true;
-      if (state.room?.finalPlayerId) {
-        $('btn-toggle-guess').disabled = true;
-        $('btn-confirm-guess-ok').disabled = true;
-      }
+      disableGuess();
     }
     if (state.pendingGuessCard && state.room?.finalPlayerId === state.playerId) {
       $('confirm-guess-warn').textContent = '最后一轮只可提交一次，剩余 ' + seconds + ' 秒';
@@ -322,6 +320,7 @@
         return;
       }
       if (state.manualLeave || !state.roomCode) return;
+      disableGuess();
       showToast('网络波动，正在自动回到 3D 圆桌...', 'info');
       clearTimeout(state.reconnectTimer);
       state.reconnectTimer = setTimeout(() => {
@@ -447,10 +446,7 @@
         state.passSent = null;
         $('btn-next-turn').disabled = true;
         Sound.drumroll();
-        if (msg.playerId === state.playerId) {
-          $('btn-toggle-guess').disabled = true;
-          setGuessMode(false);
-        }
+        disableGuess();
         if (state.scene3d) state.scene3d.focusPlayer(msg.playerId);
         showResultBanner(
           'drumroll',
@@ -609,7 +605,26 @@
     showToast(playing ? '🎵 唱片机已播放温馨木屋 BGM' : '🔇 唱片机音乐已暂停', 'info');
   }
 
+  function canGuessNow() {
+    const room=state.room;
+    if (room?.phase !== 'playing' || room.currentTurnId !== state.playerId ||
+        room.guessingPlayerId || state.passSent === room.turnId ||
+        state.ws?.readyState !== WebSocket.OPEN || Date.now() >= state.deadline) return false;
+    const me=room.players.find(p=>p.id===state.playerId);
+    return !!me && !me.exploded && !me.solved;
+  }
+
+  function disableGuess() {
+    $('btn-toggle-guess').disabled = true;
+    $('btn-confirm-guess-ok').disabled = true;
+    if (state.guessMode || state.pendingGuessCard) setGuessMode(false);
+  }
+
   function setGuessMode(enabled) {
+    if (!enabled) {
+      state.pendingGuessCard = null;
+      $('modal-confirm-guess').classList.add('hidden');
+    }
     state.guessMode = enabled;
     state.scene3d?.setGuessMode(enabled,state.room?.myEliminatedIds || []);
     $('btn-toggle-guess').setAttribute('aria-pressed',String(enabled));
@@ -661,9 +676,9 @@
     } else {
       showScreen('game');
       state.scene3d?.setCameraMode('table');
+      if (room.phase === 'playing') startTurnCountdown(room);
       renderGameHUD(room);
       if (room.phase === 'playing') {
-        startTurnCountdown(room);
         $('modal-finish').classList.add('hidden');
       } else if (room.phase === 'finished') {
         clearInterval(state.turnTickTimer);
@@ -896,17 +911,18 @@
     if (last) $('turn-header-box').style.opacity = '1';
     const canPass = room.phase === 'playing' && !room.guessingPlayerId && (isMyTurn || (isHost && !last));
     const pass = $('btn-next-turn');
-    pass.disabled = !canPass || state.passSent === room.turnId;
+    pass.disabled = !canPass || state.passSent === room.turnId || Date.now() >= state.deadline;
     pass.textContent = last && isMyTurn ? '放弃' : '跳过';
     pass.setAttribute('aria-label',pass.textContent);
     pass.title = last ? (isMyTurn ? '放弃最后一轮，本局得 0 分' : '最后一轮只能由本人作答')
       : canPass ? '跳过本回合，交给下一位' : '由提问者或房主跳过';
     $('seat-controls').classList.toggle('hidden', room.players.length < 3);
-    const canGuess = room.phase === 'playing' && me && !me.exploded && !me.solved &&
-      (!last || isMyTurn) && room.guessingPlayerId !== state.playerId;
-    $('btn-toggle-guess').disabled = !canGuess;
-    $('btn-confirm-guess-ok').disabled = !canGuess;
-    if (!canGuess) setGuessMode(false);
+    if (canGuessNow()) {
+      $('btn-toggle-guess').disabled = false;
+      $('btn-confirm-guess-ok').disabled = false;
+    } else {
+      disableGuess();
+    }
     $('btn-music-game').textContent = Sound.isBgmPlaying() ? '关闭音乐' : '播放音乐';
     syncBoardVisuals();
   }
@@ -919,6 +935,7 @@
   }
 
   function openConfirmGuess(card) {
+    if (!canGuessNow()) return disableGuess();
     const room = state.room;
     const me = room ? room.players.find((p) => p.id === state.playerId) : null;
     state.pendingGuessCard = card;
@@ -1117,12 +1134,12 @@
       lastPass = performance.now();
       state.passSent = room.turnId;
       $('btn-next-turn').disabled = true;
-      setGuessMode(false);
+      disableGuess();
       sendWS({type:'next_turn', turnId:room.turnId});
     });
     $('btn-toggle-guess').addEventListener('click', () => {
       const room = state.room;
-      if (!room || room.phase !== 'playing') return;
+      if (!canGuessNow()) return disableGuess();
       const choices = room.boardCards.filter(card=>!room.myEliminatedIds.includes(card.id));
       if (!state.guessMode && !choices.length) return showToast('没有剩余牌，请先翻回一张');
       Sound.pop();
@@ -1148,11 +1165,11 @@
 
     $('btn-confirm-guess-ok').addEventListener('click', () => {
       const card = state.pendingGuessCard;
-      state.pendingGuessCard = null;
-      $('modal-confirm-guess').classList.add('hidden');
-      if (card && state.room?.phase === 'playing') {
-        sendWS({type:'make_guess', cardId:card.id, roundNumber:state.room.roundNumber});
-      }
+      if (!card || !canGuessNow()) return disableGuess();
+      const {roundNumber,turnId} = state.room;
+      disableGuess();
+      $('btn-next-turn').disabled = true;
+      sendWS({type:'make_guess', cardId:card.id, roundNumber, turnId});
     });
 
     $('btn-play-again').addEventListener('click', () => {

@@ -158,7 +158,6 @@ class Room:
         self.turn_deadline = 0.0
         self.round_number = 0  # Never reset: identifies board edits and guesses across matches.
         self.final_player_id: Optional[str] = None
-        self.guess_lock = asyncio.Lock()
         self.winner_id: Optional[str] = None
         self.crown_holder_id: Optional[str] = None  # playerId or "mochi"
         self.finish_reason: Optional[str] = None
@@ -754,38 +753,40 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 )
 
             elif action == "make_guess":
-                # Serialize simultaneous submissions in arrival order, including the reveal.
-                # The deadline is checked at receipt, never after the drumroll.
+                # Validate and reserve the turn before yielding. Never queue another
+                # seat's guess behind the reveal, even if that seat is next.
                 submitted = time.monotonic()
                 round_number = data.get("roundNumber", room.round_number)
-                async with room.guess_lock:
-                    if room.phase != "playing" or room.round_number != round_number:
-                        continue
-                    if player.solved or player.exploded or player.is_bot or not player.card:
-                        await send_json(ws, {"type": "error", "message": "你本局已经不能再猜词了"})
-                        continue
-                    if room.final_player_id and submitted >= room.turn_deadline:
-                        await pass_turn(room, room.turn_id)
-                        continue
-                    card_id = str(data.get("cardId") or "")
-                    guessed = next((c for c in room.board_cards if c["id"] == card_id), None)
-                    if not guessed:
-                        await send_json(ws, {"type": "error", "message": "无效的卡牌选择"})
-                        continue
-                    room.guessing_player_id = player.id
-                    if not data.get("instant"):
-                        await broadcast_event(room, {
-                            "type": "guess_drumroll", "playerId": player.id,
-                            "playerName": player.name, "guessedCard": guessed,
-                        })
-                        await asyncio.sleep(1.55)
-                    if room.phase != "playing" or room.round_number != round_number:
-                        continue
-                    old_turn = room.turn_id
-                    result = room.resolve_guess(player, guessed)
-                    await broadcast_event(room, result)
-                    if room.round_number == round_number and room.phase != "lobby":
-                        await broadcast_turn_state(room, old_turn)
+                turn_id = data.get("turnId", room.turn_id)
+                if room.phase != "playing" or room.round_number != round_number:
+                    continue
+                if turn_id != room.turn_id or room.current_turn_id != player.id or room.guessing_player_id:
+                    await send_json(ws, {"type": "error", "message": "只能在自己的回合猜牌"})
+                    continue
+                if player.solved or player.exploded or player.is_bot or not player.card:
+                    await send_json(ws, {"type": "error", "message": "你本局已经不能再猜词了"})
+                    continue
+                if submitted >= room.turn_deadline:
+                    await pass_turn(room, turn_id)
+                    continue
+                card_id = str(data.get("cardId") or "")
+                guessed = next((c for c in room.board_cards if c["id"] == card_id), None)
+                if not guessed:
+                    await send_json(ws, {"type": "error", "message": "无效的卡牌选择"})
+                    continue
+                room.guessing_player_id = player.id
+                if not data.get("instant"):
+                    await broadcast_event(room, {
+                        "type": "guess_drumroll", "playerId": player.id,
+                        "playerName": player.name, "guessedCard": guessed,
+                    })
+                    await asyncio.sleep(1.55)
+                if room.phase != "playing" or room.turn_id != turn_id:
+                    continue
+                result = room.resolve_guess(player, guessed)
+                await broadcast_event(room, result)
+                if room.round_number == round_number and room.phase != "lobby":
+                    await broadcast_turn_state(room, turn_id)
 
             elif action == "leave_room":
                 explicit_leave = True

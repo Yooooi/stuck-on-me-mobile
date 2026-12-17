@@ -611,6 +611,7 @@ input[type="text"]:focus { border-color: var(--accent-orange); }
 #screen-game .rack-action[aria-pressed=true] { border-color:#ffe097; color:#4c240d; background:#ffc14d; box-shadow:0 0 18px #ffc342; }
 #screen-game .rack-action svg { width:67%; height:67%; stroke-width:3.3; filter:drop-shadow(0 1px 1px #230c0b80); }
 #screen-game .rack-action:disabled { cursor:default; opacity:.7; }
+#screen-game #btn-toggle-guess:disabled { opacity:.48; filter:grayscale(.85); }
 #btn-fullscreen { position:absolute; bottom:var(--base); right:var(--right); background:transparent; color:#ffe8cdcc; }
 .table-settings { display:grid; gap:12px; max-width:310px; }
 .table-settings .modal-desc { margin:0; }
