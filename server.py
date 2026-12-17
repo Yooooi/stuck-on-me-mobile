@@ -47,7 +47,9 @@ DECKS = load_decks()
 
 DECK_BY_ID = {d["id"]: d for d in DECKS}
 BOARD_SIZE = 24
-COVER_INDEX = {"kitchen": 2, "science": 10, "movies": 10, "numbers": 7, "bugs": 1, "places": 30, "nature": 6}
+MATCH_ROUNDS = 3
+COVER_INDEX = {"kitchen": 2, "science": 10, "movies": 10, "numbers": 7, "bugs": 1, "places": 30, "nature": 6,
+               "sanguosha": 8}
 DECK_SUMMARIES = [
     {**{key: d[key] for key in ("id", "name", "icon", "color", "description")},
      "count": len(d["cards"]), "cover": d["cards"][COVER_INDEX.get(d["id"], 0)]}
@@ -67,16 +69,26 @@ def parse_deck_selection(value: Any) -> List[str]:
     return [key for key in DECK_BY_ID if key in selected]
 
 
-def deck_info(deck_ids: List[str]) -> Dict[str, Any]:
-    if len(deck_ids) == 1:
-        return DECK_BY_ID[deck_ids[0]]
-    name = "全主题混合" if len(deck_ids) == len(DECKS) else f"{len(deck_ids)} 个主题混合"
-    return {"id": "mix", "name": name, "icon": "🎲", "color": "#965739"}
+def parse_round_decks(value: Any) -> List[List[str]]:
+    if not isinstance(value, list) or len(value) != MATCH_ROUNDS:
+        raise ValueError("请分别设置三局的候选卡包")
+    plan = []
+    for i, selection in enumerate(value, 1):
+        if not isinstance(selection, list) or not selection:
+            raise ValueError(f"第 {i} 局至少要选一个卡包")
+        plan.append(parse_deck_selection(selection))
+    return plan
 
 
-def sample_deck_cards(deck_ids: List[str]) -> List[Dict[str, Any]]:
-    pool = [card for key in deck_ids for card in DECK_BY_ID[key]["cards"]]
-    return random.sample(pool, BOARD_SIZE)
+def sample_deck_cards(deck_id: str) -> List[Dict[str, Any]]:
+    cards = DECK_BY_ID[deck_id]["cards"]
+    if deck_id == "sanguosha":
+        generals = [c for c in cards if c["kind"] == "general"]
+        equipment = [c for c in cards if c["kind"] != "general"]
+        board = random.sample(generals, BOARD_SIZE - 8) + random.sample(equipment, 8)
+        random.shuffle(board)
+        return board
+    return random.sample(cards, BOARD_SIZE)
 
 
 def get_lan_ip() -> str:
@@ -123,6 +135,7 @@ class Player:
         self.guess_rank: Optional[int] = None
         self.failure: Optional[str] = None
         self.points = 0
+        self.round_scores: List[Optional[int]] = [None] * MATCH_ROUNDS
         self.wins = 0
         self.last_seen = time.time()
 
@@ -133,7 +146,9 @@ class Room:
         self.host_id = host_id
         self.players: Dict[str, Player] = {}
         self.player_order: List[str] = []
-        self.deck_ids = ["animals"]
+        self.round_decks = [["animals"], ["produce"], ["vehicles"]]
+        self.round_in_match = 0
+        self.drawn_deck_id: Optional[str] = None
         self.lives_mode = 1  # 1 = 标准模式(猜错爆棉花), 3 = 3气球生命模式
         self.phase = "lobby"  # lobby | playing | finished
         self.board_cards: List[Dict[str, Any]] = []
@@ -141,7 +156,7 @@ class Room:
         self.current_turn_id: Optional[str] = None
         self.turn_id = 0  # Unique even after a rematch or a full trip around the table.
         self.turn_deadline = 0.0
-        self.round_number = 0
+        self.round_number = 0  # Never reset: identifies board edits and guesses across matches.
         self.final_player_id: Optional[str] = None
         self.guess_lock = asyncio.Lock()
         self.winner_id: Optional[str] = None
@@ -182,13 +197,24 @@ class Room:
                 self.player_order.remove(bid)
         self.is_practice = False
 
+    def reset_match(self) -> None:
+        self.round_in_match = 0
+        self.drawn_deck_id = None
+        self.party_level = 0
+        self.crown_holder_id = None
+        for p in self.all_players():
+            p.points = p.wins = 0
+            p.round_scores = [None] * MATCH_ROUNDS
+
     def start_game(self, practice: bool = False) -> Optional[str]:
         if self.phase == "playing":
             return "本局已经开始"
-        self.remove_bots()
+        if self.phase == "finished":
+            practice = self.is_practice
         humans = [p for p in self.human_players() if p.connected]
         if not practice and len(humans) < 2:
             return "至少需要 2 位玩家在线才能开始，或者点击「单人练习体验」先试玩！"
+        self.remove_bots()
         if practice:
             self.is_practice = True
             used_avatars = {p.avatar for p in self.all_players()}
@@ -205,7 +231,11 @@ class Room:
         if len(active) < 2:
             return "至少需要 2 位玩家才能开始游戏"
 
-        self.board_cards = sample_deck_cards(self.deck_ids)
+        if self.round_in_match == MATCH_ROUNDS:
+            self.reset_match()
+        self.drawn_deck_id = random.choice(self.round_decks[self.round_in_match])
+        self.board_cards = sample_deck_cards(self.drawn_deck_id)
+        self.round_in_match += 1
         deal_pool = list(self.board_cards)
         random.shuffle(deal_pool)
 
@@ -264,6 +294,9 @@ class Room:
         # A temporarily disconnected player can resume this round on reconnect.
 
     def finish_round(self, reason: str) -> None:
+        for p in self.human_players():
+            if p.card is not None:
+                p.round_scores[self.round_in_match - 1] = p.round_points
         self.phase = "finished"
         self.current_turn_id = None
         self.finish_reason = reason
@@ -320,7 +353,7 @@ class Room:
         }
 
     def state_for_player(self, viewer_id: str) -> Dict[str, Any]:
-        deck = deck_info(self.deck_ids)
+        deck = DECK_BY_ID.get(self.drawn_deck_id)
         viewer = self.players.get(viewer_id)
         players_payload = []
 
@@ -348,6 +381,7 @@ class Room:
                     "solved": p.solved,
                     "points": p.points,
                     "roundPoints": p.round_points,
+                    "roundScores": list(p.round_scores),
                     "guessRank": p.guess_rank,
                     "failure": p.failure,
                     "wins": p.wins,
@@ -365,11 +399,13 @@ class Room:
             "code": self.code,
             "hostId": self.host_id,
             "phase": self.phase,
-            "deckId": deck["id"],
-            "deckIds": self.deck_ids,
-            "deckName": deck["name"],
-            "deckIcon": deck["icon"],
-            "deckColor": deck["color"],
+            "roundDecks": self.round_decks,
+            "roundInMatch": self.round_in_match,
+            "deckId": self.drawn_deck_id,
+            "deckIds": [self.drawn_deck_id] if deck else self.round_decks[0],
+            "deckName": deck["name"] if deck else "三局卡包",
+            "deckIcon": deck["icon"] if deck else "🎲",
+            "deckColor": deck["color"] if deck else "#965739",
             "livesMode": self.lives_mode,
             "roundNumber": self.round_number,
             "isPractice": self.is_practice,
@@ -583,9 +619,14 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 if room.phase != "lobby":
                     await send_json(ws, {"type": "error", "message": "请在大厅修改设置"})
                     continue
-                if "deckIds" in data or "deckId" in data:
+                if "roundDecks" in data or "deckIds" in data or "deckId" in data:
                     try:
-                        room.deck_ids = parse_deck_selection(data.get("deckIds", data.get("deckId")))
+                        if "roundDecks" in data:
+                            room.round_decks = parse_round_decks(data["roundDecks"])
+                        else:
+                            # Older clients supply one candidate list for all rounds.
+                            ids = parse_deck_selection(data.get("deckIds", data.get("deckId")))
+                            room.round_decks = [ids.copy() for _ in range(MATCH_ROUNDS)]
                     except ValueError as exc:
                         await send_json(ws, {"type": "error", "message": str(exc)})
                         continue
@@ -599,6 +640,8 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 if room.host_id != player.id:
                     await send_json(ws, {"type": "error", "message": "等待房主开始游戏哦"})
                     continue
+                if data.get("roundNumber", room.round_number) != room.round_number:
+                    continue
                 practice = bool(data.get("practice", False))
                 err = room.start_game(practice=practice)
                 if err:
@@ -610,7 +653,8 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     {
                         "type": "game_started",
                         "roundNumber": room.round_number,
-                        "deckName": deck_info(room.deck_ids)["name"],
+                        "roundInMatch": room.round_in_match,
+                        "deckName": DECK_BY_ID[room.drawn_deck_id]["name"],
                     },
                 )
 
@@ -619,6 +663,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     await send_json(ws, {"type": "error", "message": "只有房主可以返回大厅"})
                     continue
                 room.remove_bots()
+                room.reset_match()
                 room.phase = "lobby"
                 room.final_player_id = None
                 room.board_cards = []

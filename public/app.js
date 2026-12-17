@@ -680,7 +680,10 @@
   }
 
   // A local draft prevents a half-finished combination from reaching other seats.
-  let draft = new Set(), many = false, previewIndex = 0, catalog = null;
+  let draft = [], editingRound = 0, previewIndex = 0, catalog = null;
+  const planKey = room => room.hostId+'|'+JSON.stringify(room.roundDecks);
+  const packLabel = ids => ids.length===1 ? state.room.decks.find(d=>d.id===ids[0]).name
+    : ids.length ? ids.length+' 选 1' : '待选择';
   const packHost = () => state.room?.hostId === state.playerId;
   const packOpen = () => !$('modal-decks').classList.contains('hidden');
   function cardCanvas(card, full=false) {
@@ -699,23 +702,32 @@
   }
 
   function lobbyPacks(room) {
-    const chosen=room.decks.filter(d=>room.deckIds.includes(d.id));
-    $('pack-title').textContent=room.deckName;
-    $('pack-sub').textContent=chosen.length===1 ? chosen[0].count+' 张 · 每局随机抽 24 张'
-      : chosen.length===room.decks.length ? '全部 '+chosen.length+' 个主题 · 每局随机抽 24 张'
-      : chosen.map(d=>d.name).join('、');
+    const covers = room.roundDecks.map(ids=>room.decks.find(d=>d.id===ids[0]));
+    $('pack-title').textContent='一盘三局 · 每局抽一包';
+    $('pack-sub').textContent=room.roundDecks.map(packLabel).join(' / ');
     $('pack-edit').textContent=packHost() ? '选卡包 ›' : '查看 ›';
-    $('pack-covers').replaceChildren(...chosen.slice(0,3).map(d=>cardCanvas(d.cover)));
-    if(packOpen() && $('modal-decks').dataset.selection!==room.hostId+'|'+room.deckIds.join()) openPacks();
+    $('pack-covers').replaceChildren(...covers.map(d=>cardCanvas(d.cover)));
+    if(packOpen() && $('modal-decks').dataset.selection!==planKey(room)) openPacks();
   }
   function openPacks() {
     const host=packHost();
-    $('modal-decks').dataset.selection=state.room.hostId+'|'+state.room.deckIds.join();
-    draft=new Set(state.room.deckIds);
-    many=draft.size>1;
-    $('pack-heading').textContent=host ? '选择卡包' : '本局卡包';
-    $('pack-modes').classList.toggle('hidden',!host);
-    $('apply-packs').textContent=host ? '确定' : '关闭';
+    $('modal-decks').dataset.selection=planKey(state.room);
+    draft=state.room.roundDecks.map(ids=>new Set(ids));
+    editingRound=0;
+    $('pack-heading').textContent=host ? '设置三局卡包' : '三局卡包';
+    $('pick-all').parentElement.classList.toggle('hidden',!host);
+    $('apply-packs').textContent=host ? '保存' : '关闭';
+    $('pack-rounds').replaceChildren(...draft.map((_,i)=>{
+      const tab=document.createElement('button');
+      tab.type='button';
+      tab.append('第 '+(i+1)+' 局',document.createElement('small'));
+      tab.onclick=()=>{
+        editingRound=i;
+        $('deck-list').scrollTop=0;
+        syncPacks();
+      };
+      return tab;
+    }));
     $('deck-list').replaceChildren();
     for(const deck of state.room.decks) {
       const btn=document.createElement('button');
@@ -726,9 +738,9 @@
       btn.append(cardCanvas(deck.cover),document.createTextNode(deck.name));
       btn.onclick=()=>{
         Sound.flip();
-        if(!many) draft=new Set([deck.id]);
-        else if(draft.has(deck.id)) draft.delete(deck.id);
-        else draft.add(deck.id);
+        const selection=draft[editingRound];
+        if(selection.has(deck.id)) selection.delete(deck.id);
+        else selection.add(deck.id);
         syncPacks();
       };
       btn.setAttribute('aria-label',deck.name);
@@ -740,21 +752,27 @@
     $('close-packs').focus();
   }
   function syncPacks(){
-    const decks=state.room.decks;
-    const all=draft.size===decks.length;
-    const count=decks.reduce((n,d)=>n+(draft.has(d.id)?d.count:0),0);
-    $('pool-count').textContent=count ? draft.size+' 包 · 从 '+count+' 张抽 24 张' : '请至少选一包';
-    $('show-cards').disabled=$('apply-packs').disabled=!count;
-    $('pick-one').setAttribute('aria-pressed',String(!many));
-    $('pick-many').setAttribute('aria-pressed',String(many&&!all));
-    $('pick-all').setAttribute('aria-pressed',String(all));
+    const selection=draft[editingRound];
+    const empty=draft.findIndex(ids=>!ids.size);
+    $('pool-count').textContent=empty>=0 ? '第 '+(empty+1)+' 局至少选一包'
+      : selection.size===1 ? '固定使用'+packLabel([...selection])
+      : '从 '+selection.size+' 包中随机抽 1 包';
+    $('show-cards').disabled=!selection.size;
+    $('apply-packs').disabled=empty>=0;
+    $('pick-all').disabled=selection.size===state.room.decks.length;
+    $('clear-packs').disabled=!selection.size;
+    Array.from($('pack-rounds').children).forEach((tab,i)=>{
+      tab.setAttribute('aria-pressed',String(editingRound===i));
+      tab.querySelector('small').textContent=packLabel([...draft[i]]);
+    });
     for(const el of $('deck-list').children){
-      el.setAttribute('aria-pressed',String(draft.has(el.dataset.deck)));
+      el.setAttribute('aria-pressed',String(selection.has(el.dataset.deck)));
     }
   }
   function showPreview(enabled){
     $('pack-preview').classList.toggle('hidden',!enabled);
-    $('pack-modes').classList.toggle('hidden',enabled || !packHost());
+    $('pack-rounds').classList.toggle('hidden',enabled);
+    $('pack-tools').classList.toggle('hidden',enabled);
     $('deck-list').classList.toggle('hidden',enabled);
     $('show-cards').textContent=enabled ? '返回卡包' : '查看卡牌';
     if(enabled){previewIndex=0;renderPreview();}
@@ -762,9 +780,13 @@
   }
   async function renderPreview(){
     const list=$('preview-cards');
-    const choices=state.room.decks.filter(d=>draft.has(d.id));
+    const selection=draft[editingRound];
+    const choices=state.room.decks.filter(d=>selection.has(d.id));
     const deck=choices[previewIndex];
-    $('preview-title').textContent=deck.name+' · '+(previewIndex+1)+' / '+choices.length;
+    $('preview-title').textContent=deck.name+' · '+deck.count+' 张'+
+      (choices.length>1 ? ' ('+(previewIndex+1)+' / '+choices.length+')' : '');
+    $('preview-detail').textContent=deck.id==='sanguosha' ? deck.description : '';
+    $('preview-detail').classList.toggle('hidden',deck.id!=='sanguosha');
     for(const id of ['prev-pack','next-pack']) $(id).disabled=choices.length===1;
     if(!catalog){
       list.textContent='正在打开卡包…';
@@ -777,7 +799,7 @@
         return;
       }
     }
-    if(!packOpen() || choices[previewIndex]!==deck || !draft.has(deck.id))return;
+    if(!packOpen() || choices[previewIndex]!==deck || selection!==draft[editingRound] || !selection.has(deck.id))return;
     list.replaceChildren(...catalog.find(d=>d.id===deck.id).cards.map(c=>cardCanvas(c,true)));
     list.scrollTop=0;
   }
@@ -789,27 +811,25 @@
     $('open-packs').onclick=openPacks;
     $('close-packs').onclick=closePacks;
     $('modal-decks').onclick=e=>{ if(e.target===$('modal-decks')) closePacks(); };
-    $('pick-one').onclick=()=>{
-      many=false;
-      draft=new Set([draft.values().next().value || state.room.deckIds[0]]);
+    $('clear-packs').onclick=()=>{
+      draft[editingRound].clear();
       syncPacks();
     };
-    $('pick-many').onclick=()=>{
-      if(draft.size===state.room.decks.length)draft.clear();
-      many=true; syncPacks();
-    };
     $('pick-all').onclick=()=>{
-      draft=new Set(state.room.decks.map(d=>d.id));
-      many=true; syncPacks();
+      draft[editingRound]=new Set(state.room.decks.map(d=>d.id));
+      syncPacks();
     };
     $('apply-packs').onclick=()=>{
-      if(packHost() && draft.size) sendWS({type:'update_settings',deckIds:[...draft]});
+      if(packHost() && draft.every(s=>s.size)) {
+        sendWS({type:'update_settings',roundDecks:draft.map(s=>[...s])});
+      }
       closePacks();
     };
     $('show-cards').onclick=()=>showPreview($('pack-preview').classList.contains('hidden'));
     for(const [id,delta] of [['prev-pack',-1],['next-pack',1]]){
       $(id).onclick=()=>{
-        previewIndex=(previewIndex+delta+draft.size)%draft.size;
+        const count=draft[editingRound].size;
+        previewIndex=(previewIndex+delta+count)%count;
         renderPreview();
       };
     }
@@ -838,7 +858,7 @@
     if (isHost) {
       const connectedCount = humans.filter((p) => p.connected).length;
       $('btn-start-game').disabled = connectedCount < 2;
-      $('btn-start-game').textContent = connectedCount < 2 ? '🚀 开始游戏（至少 2 人）' : `🚀 开始游戏（${connectedCount} 人已就位）`;
+      $('btn-start-game').textContent = connectedCount < 2 ? '🚀 开始第 1 局（至少 2 人）' : `🚀 开始第 1 局（${connectedCount} 人已就位）`;
       $('btn-start-practice').classList.toggle('hidden', connectedCount >= 2);
     }
   }
@@ -850,7 +870,8 @@
     const isMyTurn = room.currentTurnId === state.playerId;
 
     $('game-room-chip').textContent = room.code;
-    $('game-deck-chip').textContent = `${room.deckIcon} ${room.deckName}`;
+    $('match-label').textContent = '第 '+room.roundInMatch+' 局 · '+room.deckName;
+    $('game-deck-chip').textContent = `第 ${room.roundInMatch} / ${room.roundDecks.length} 局 · ${room.deckIcon} ${room.deckName}`;
     $('btn-back-lobby-game').classList.toggle('hidden', !isHost);
 
     // Score, Balloons & Party Meter (0/3)
@@ -918,8 +939,16 @@
     const winner = room.players.find((p) => p.id === room.winnerId);
 
     const last = room.players.find(p=>p.id===room.finalPlayerId);
-    const ranked = room.players.filter(p=>p.card).sort((a,b)=>
-      Number(a.isBot)-Number(b.isBot) || (a.guessRank ?? Infinity)-(b.guessRank ?? Infinity));
+    const final = room.roundInMatch===room.roundDecks.length;
+    const ranked = room.players.filter(p=>p.card || (final && p.roundScores.some(n=>n!=null))).sort((a,b)=>
+      Number(a.isBot)-Number(b.isBot) || (final ? b.points-a.points : (a.guessRank ?? Infinity)-(b.guessRank ?? Infinity)));
+    const best=ranked[0]?.points || 0;
+    const leaders=ranked.filter(p=>!p.isBot && best>0 && p.points===best);
+    $('finish-round').textContent='第 '+room.roundInMatch+' 局 · '+room.deckName+(final?' · 三局总成绩':'');
+    $('reveal-title').textContent=final ? '总排名 · 第三局额头牌 · 三局得分' : '本局排名 · 额头牌 · 得分';
+    $('btn-play-again').textContent=final ? '再来一盘' : '开始第 '+(room.roundInMatch+1)+' 局';
+    $('btn-finish-lobby').textContent=final ? '返回大厅换卡包' : '结束本盘并返回大厅';
+    $('finish-guest-wait').textContent=final ? '等待房主开启新的一盘' : '等待房主开始下一局';
     const correct = ranked.filter(p=>p.solved).length;
     $('finish-icon').textContent = winner ? '👑' : '⏳';
     $('finish-title').textContent = winner ? `${winner.name} 最先猜中！` : '本局无人猜中';
@@ -930,13 +959,25 @@
       : correct === 1 ? `${winner.name} 猜中【${winner.card.name}】，获得 7 分。`
       : `本局共有 ${correct} 人猜中，按猜中顺序计分。`;
 
+    if(final){
+      $('finish-icon').textContent=best ? '🏆' : '🏁';
+      $('finish-title').textContent=!best ? '本盘无人得分'
+        : leaders.length>1 ? leaders.map(p=>p.name).join('、')+' 并列第一'
+        : leaders[0].name+' 以 '+best+' 分获胜！';
+    }
     const failure = {wrong:'猜错', timeout:'超时', passed:'放弃'};
     $('finish-reveal-list').innerHTML = ranked.map(p=>{
-      const result = p.isBot ? '陪练' : p.guessRank ? '第'+p.guessRank+'名' : failure[p.failure] || '未猜中';
-      const score = p.isBot ? '' : `<span class="round-points">${p.roundPoints} 分<small>累计 ${p.points}</small></span>`;
-      return `<div class="reveal-item${p.guessRank===1?' first':''}">
-        <span class="reveal-player">${escapeHtml(p.name)}<small>${result}</small></span>
-        <span class="reveal-card-pill">${escapeHtml(p.card.name)}</span>${score}
+      const result = p.isBot ? '陪练' : !p.card ? '未参加'
+        : p.guessRank ? '第'+p.guessRank+'名' : failure[p.failure] || '未猜中';
+      const rank = ranked.findIndex(other=>other.points===p.points)+1;
+      const place = final && !p.isBot ? '第'+rank+'名 · 本局'+result : result;
+      const score = p.isBot ? '' : final
+        ? `<span class="round-points">${p.points} 分<small>${p.roundScores.map(n=>n ?? '–').join(' / ')}</small></span>`
+        : `<span class="round-points">${p.roundPoints} 分<small>累计 ${p.points}</small></span>`;
+      const first = final ? leaders.includes(p) : p.guessRank===1;
+      return `<div class="reveal-item${first?' first':''}">
+        <span class="reveal-player">${escapeHtml(p.name)}<small>${place}</small></span>
+        <span class="reveal-card-pill">${escapeHtml(p.card?.name || '—')}</span>${score}
       </div>`;
     }).join('');
 
@@ -1116,7 +1157,7 @@
 
     $('btn-play-again').addEventListener('click', () => {
       const practice = Boolean(state.room && state.room.isPractice);
-      sendWS({ type: 'start_game', practice });
+      sendWS({ type: 'start_game', practice, roundNumber:state.room.roundNumber });
     });
 
     $('btn-finish-lobby').addEventListener('click', () => sendWS({ type: 'back_to_lobby' }));

@@ -84,7 +84,8 @@ window.CardArt = (() => {
 
   function icon(c,code,x,y,size,tilt=0){
     c.save();c.translate(x,y);c.rotate(tilt);c.scale(size/72,size/72);c.translate(-36,-36);
-    if(!window.CardShapes[code]) bug(c,code);
+    if(code.startsWith('sg:')) window.ThreeKingdomsArt(c,code.slice(3));
+    else if(!window.CardShapes[code]) bug(c,code);
     else for(const {p,fill,stroke,width,matrix} of layers(code)){
       if(matrix){ c.save(); c.transform(...matrix); }
       if(fill){c.fillStyle=fill;c.fill(p);}

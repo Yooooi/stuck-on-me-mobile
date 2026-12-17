@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="stylesheet" href="/style.css?v=15" />
+  <link rel="stylesheet" href="/style.css?v=18" />
 </head>
 <body>
   <!-- Full-Screen 3D WebGL Cottage Scene -->
@@ -137,7 +137,7 @@
       <div class="sticky-bottom-bar" id="lobby-bottom-bar">
         <div id="host-start-controls" class="start-controls">
           <button id="btn-start-game" class="btn btn-primary btn-lg">
-            🚀 开始游戏
+            🚀 开始第 1 局
           </button>
           <button id="btn-start-practice" class="btn btn-wood btn-sm">
             单人练习 · 加入 3 位练习伙伴
@@ -153,6 +153,7 @@
   <!-- One table, one rack. The stage leaves room for the two controls below. -->
   <main id="screen-game" class="screen overlay-screen">
     <div class="game-3d-spacer"></div>
+    <span id="match-label"></span>
     <header class="table-heading" id="turn-header-box">
       <div class="turn-line">
         <strong id="turn-title" aria-live="polite"></strong>
@@ -204,10 +205,10 @@
         <h3 id="pack-heading">选择卡包</h3>
         <button id="close-packs" aria-label="关闭卡包">×</button>
       </header>
-      <div id="pack-modes">
-        <button id="pick-one">单选</button>
-        <button id="pick-many">自由混搭</button>
-        <button id="pick-all">全主题混合</button>
+      <div id="pack-rounds" role="group" aria-label="选择局次"></div>
+      <div id="pack-tools">
+        <span>每局从勾选的卡包中抽 1 包</span>
+        <div><button id="pick-all">全选</button><button id="clear-packs">清空</button></div>
       </div>
       <div id="deck-list" class="deck-grid"></div>
       <div id="pack-preview" class="hidden">
@@ -216,6 +217,7 @@
           <strong id="preview-title"></strong>
           <button id="next-pack" aria-label="下一包">›</button>
         </div>
+        <small id="preview-detail" class="hidden"></small>
         <div id="preview-cards"></div>
       </div>
       <div class="pack-actions">
@@ -234,7 +236,7 @@
       <p class="modal-desc" id="game-deck-chip"></p>
       <div class="sound-row">音效 <button id="btn-mute-game" class="mute-btn icon-btn" aria-label="开关音效">🔊</button>
         <button id="btn-music-game" class="btn btn-wood btn-sm">背景音乐</button></div>
-      <button id="btn-back-lobby-game" class="btn btn-outline">全员返回大厅</button>
+      <button id="btn-back-lobby-game" class="btn btn-outline">结束本盘并返回大厅</button>
       <button id="btn-close-settings" class="btn btn-primary">继续游戏</button>
     </div>
   </div>
@@ -263,17 +265,18 @@
   <div id="modal-finish" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card parchment-panel finish-card">
       <div class="finish-crown" id="finish-icon">👑</div>
+      <div id="finish-round"></div>
       <h2 id="finish-title">本局结束！</h2>
       <p id="finish-subtitle" class="modal-desc"></p>
 
       <div class="reveal-box">
-        <div class="reveal-title">本局排名 · 额头牌 · 得分</div>
+        <div class="reveal-title" id="reveal-title">本局排名 · 额头牌 · 得分</div>
         <div id="finish-reveal-list" class="reveal-list"></div>
       </div>
 
       <div id="finish-host-actions" class="modal-actions stack">
-        <button id="btn-play-again" class="btn btn-primary btn-lg">🔄 再来一局</button>
-        <button id="btn-finish-lobby" class="btn btn-outline">🏠 返回大厅换卡包</button>
+        <button id="btn-play-again" class="btn btn-primary btn-lg">开始下一局</button>
+        <button id="btn-finish-lobby" class="btn btn-outline">返回大厅</button>
       </div>
       <p id="finish-guest-wait" class="wait-note hidden">⏳ 等待房主开启下一局...</p>
     </div>
@@ -297,6 +300,7 @@
     <div class="modal-card parchment-panel rules-card">
       <h3>📖《Stuck On Me 3D》玩法与操作</h3>
       <ol class="rules-list">
+        <li>一盘三局。房主分别为每局选好候选卡包。每局随机抽 1 包，从中抽 24 张牌。三局总分最高者获胜，同分并列。</li>
         <li>你看不到自己的牌。点其他玩家可以看清他们的牌，左右箭头可以换人查看。</li>
         <li>轮到你时，问一个能用「是」或「不是」回答的问题。每人 50 秒，时间到自动换人。提问者或房主也可以点下方「跳过」。</li>
         <li>点击或滑动排除卡牌，换人后仍然保留。想恢复哪张牌，单独点一下那张牌。</li>
@@ -324,9 +328,10 @@
 
   <script src="/vendor/three.min.js"></script>
   <script src="/vendor/card-shapes.js?v=13"></script>
-  <script src="/card-art.js?v=13"></script>
+  <script src="/three-kingdoms-art.js?v=19"></script>
+  <script src="/card-art.js?v=18"></script>
   <script src="/puppets.js?v=13"></script>
   <script src="/scene3d.js?v=16"></script>
-  <script src="/app.js?v=15"></script>
+  <script src="/app.js?v=18"></script>
 </body>
 </html>
