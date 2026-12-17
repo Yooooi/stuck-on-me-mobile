@@ -355,6 +355,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
 
     current_room: Optional[Room] = None
     current_player_id: Optional[str] = None
+    explicit_leave = False
 
     try:
         async for msg in ws:
@@ -724,6 +725,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     await broadcast_room_state(room)
 
             elif action == "leave_room":
+                explicit_leave = True
                 break
 
     finally:
@@ -733,12 +735,15 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 p.connected = False
                 p.ws = None
                 p.last_seen = time.time()
-                if current_room.phase == "lobby":
+                # Only remove immediately if user explicitly clicked "Leave Room".
+                # If their mobile browser merely backgrounded (e.g. switching to WeChat to paste invite link),
+                # KEEP the room and their seat alive so friends can still join!
+                if current_room.phase == "lobby" and explicit_leave:
                     current_room.players.pop(current_player_id, None)
                     if current_player_id in current_room.player_order:
                         current_room.player_order.remove(current_player_id)
                 current_room.ensure_host()
-                if not any(hp.connected for hp in current_room.human_players()) and current_room.phase == "lobby":
+                if current_room.phase == "lobby" and not current_room.human_players():
                     ROOMS.pop(current_room.code, None)
                 else:
                     await broadcast_room_state(current_room)

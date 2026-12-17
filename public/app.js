@@ -155,7 +155,7 @@
     turnRemainingLocal: 120,
     reconnectTimer: null,
     bannerTimer: null,
-    playerId: localStorage.getItem('som_player_id') || generateId(),
+    playerId: sessionStorage.getItem('som_player_id') || generateId(),
     name: localStorage.getItem('som_player_name') || '',
     avatar: validInitialAvatar,
     roomCode: '',
@@ -163,10 +163,11 @@
     guessMode: false,
     pendingGuessCard: null,
     manualLeave: false,
+    connecting: false,
     scene3d: null
   };
 
-  localStorage.setItem('som_player_id', state.playerId);
+  sessionStorage.setItem('som_player_id', state.playerId);
 
   function generateId() {
     return 'p-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -245,18 +246,31 @@
 
   function connectAndSend(initialPayload) {
     state.manualLeave = false;
-    if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) {
-      if (state.ws.readyState === WebSocket.OPEN) {
-        state.ws.send(JSON.stringify(initialPayload));
-        return;
-      }
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify(initialPayload));
+      return;
+    }
+    if (state.ws && state.ws.readyState === WebSocket.CONNECTING) {
       state.ws.close();
     }
 
+    state.connecting = true;
+    let opened = false;
     const ws = new WebSocket(getWsUrl());
     state.ws = ws;
 
+    const connectTimer = setTimeout(() => {
+      if (!opened && ws.readyState !== WebSocket.OPEN) {
+        ws.close();
+        state.connecting = false;
+        showToast('连接服务器超时，请检查网络或切换浏览器重试', 'error');
+      }
+    }, 10000);
+
     ws.addEventListener('open', () => {
+      opened = true;
+      state.connecting = false;
+      clearTimeout(connectTimer);
       ws.send(JSON.stringify(initialPayload));
       clearInterval(state.pingTimer);
       state.pingTimer = setInterval(() => {
@@ -273,7 +287,13 @@
     });
 
     ws.addEventListener('close', () => {
+      clearTimeout(connectTimer);
       clearInterval(state.pingTimer);
+      state.connecting = false;
+      if (!opened && !state.roomCode && !state.manualLeave) {
+        showToast('无法连接到联机服务器，请检查网络或用默认浏览器打开', 'error');
+        return;
+      }
       if (state.manualLeave || !state.roomCode) return;
       showToast('网络波动，正在自动回到 3D 圆桌...', 'info');
       clearTimeout(state.reconnectTimer);
@@ -313,7 +333,7 @@
       case 'joined':
         state.playerId = msg.playerId;
         state.roomCode = msg.roomCode;
-        localStorage.setItem('som_player_id', state.playerId);
+        sessionStorage.setItem('som_player_id', state.playerId);
         sessionStorage.setItem('som_active_room', state.roomCode);
         const url = new URL(location.href);
         url.searchParams.set('room', state.roomCode);
@@ -761,24 +781,41 @@
     $('input-name').value = state.name;
 
     const params = new URLSearchParams(location.search);
-    const urlRoom = (params.get('room') || '').trim().toUpperCase().slice(0, 4);
-    if (urlRoom) $('input-room-code').value = urlRoom;
+    const urlRoom = (params.get('room') || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4);
+    if (urlRoom) {
+      $('input-room-code').value = urlRoom;
+      // When opened via an invite link, promote Join Room above Create Room so friends don't accidentally create a new room!
+      const actionsBox = document.querySelector('.home-actions');
+      const joinRow = document.querySelector('.join-row');
+      const createBtn = $('btn-create-room');
+      if (actionsBox && joinRow && createBtn) {
+        actionsBox.insertBefore(joinRow, createBtn);
+        $('btn-join-room').textContent = `🚪 加入 ${urlRoom}`;
+        createBtn.classList.remove('btn-primary');
+        createBtn.classList.add('btn-outline');
+        createBtn.innerHTML = '<span>或者：自己创建新房间</span>';
+      }
+      showToast(`已填入好友房间号 ${urlRoom}，输入昵称点加入即可！`, 'success');
+    }
 
     $('btn-create-room').addEventListener('click', () => {
       const name = $('input-name').value.trim();
       if (!name) { showToast('先起个好听的昵称吧！', 'error'); $('input-name').focus(); return; }
       state.name = name;
       localStorage.setItem('som_player_name', name);
+      showToast('正在创建 3D 圆桌房间...', 'info');
       connectAndSend({ type: 'create_room', name, avatar: state.avatar, playerId: state.playerId });
     });
 
     $('btn-join-room').addEventListener('click', () => {
       const name = $('input-name').value.trim();
-      const code = $('input-room-code').value.trim().toUpperCase();
+      const code = $('input-room-code').value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
       if (!name) { showToast('先输入你的昵称哦！', 'error'); $('input-name').focus(); return; }
       if (code.length < 4) { showToast('请输入 4 位房间号', 'error'); $('input-room-code').focus(); return; }
+      $('input-room-code').value = code;
       state.name = name;
       localStorage.setItem('som_player_name', name);
+      showToast(`正在加入房间 ${code}...`, 'info');
       connectAndSend({ type: 'join_room', roomCode: code, name, avatar: state.avatar, playerId: state.playerId });
     });
 
