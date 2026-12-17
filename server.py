@@ -790,8 +790,17 @@ async def cleanup_background_tasks(app: web.Application) -> None:
     await app["cleanup_task"]
 
 
+@web.middleware
+async def no_cache_assets_middleware(request: web.Request, handler):
+    resp = await handler(request)
+    p = request.path
+    if p == "/" or p.endswith((".html", ".js", ".css", ".json")):
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return resp
+
+
 def create_app(port: int = 3000) -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[no_cache_assets_middleware])
     app["port"] = port
     app.on_startup.append(start_background_tasks)
     app.on_cleanup.append(cleanup_background_tasks)
