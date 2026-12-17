@@ -278,6 +278,77 @@ window.StuckOnMe3D = (() => {
     ctx.closePath();
   }
 
+  const RACK_THICKNESS = .096;
+  const CARD_LEAN = -.17;
+  const PAPER_COLOR = new THREE.Color(0xfff9ef);
+
+  // One indexed solid with a printed face, a folded back and a bevel on both sides.
+  // The rounded corners share the same footprint on the rack and on the forehead.
+  function createCardGeometry(width, height, depth) {
+    const geometry = new THREE.BufferGeometry();
+    const radius = width * .057, bevel = depth * .22, half = depth / 2;
+    const contour = [];
+    const positions = [], normals = [], colors = [], uvs = [], indices = [];
+    for (let corner = 0; corner < 4; corner++) {
+      const cx = (corner === 0 || corner === 3 ? 1 : -1) * (width / 2 - radius);
+      const cy = (corner < 2 ? 1 : -1) * (height / 2 - radius);
+      for (let step = 0; step <= 3; step++) {
+        const angle = (corner + step / 3) * Math.PI / 2;
+        contour.push([cx, cy, Math.cos(angle), Math.sin(angle)]);
+      }
+    }
+    const count = contour.length;
+    function ring(z, inset, slope, tint) {
+      const first = positions.length / 3;
+      const color = new THREE.Color(tint);
+      const nz = Math.sin(slope), side = Math.cos(slope);
+      for (const [cx, cy, nx, ny] of contour) {
+        const x = cx + (radius - inset) * nx, y = cy + (radius - inset) * ny;
+        positions.push(x, y, z);
+        normals.push(nx * side, ny * side, nz);
+        colors.push(color.r, color.g, color.b);
+        // After a forward flip the top of the back is at the hinge.
+        uvs.push(.5 + x / (width - 2 * inset), .5 + (z < 0 ? -y : y) / (height - 2 * inset));
+      }
+      return first;
+    }
+    function band(a, b) {
+      for (let i = 0; i < count; ++i) {
+        const j = (i + 1) % count;
+        indices.push(a+i, a+j, b+i, a+j, b+j, b+i);
+      }
+    }
+    const rear = ring(-half, bevel, -.93, 0xd5a56f);
+    const lower = ring(-half + bevel, 0, 0, 0xbc8754);
+    const upper = ring(half - bevel, 0, 0, 0xe1bc84);
+    const rim = ring(half, bevel, .93, 0xffebc3);
+    band(rear, lower);
+    band(lower, upper);
+    band(upper, rim);
+    geometry.addGroup(0, indices.length, 0);
+    for (const sign of [1, -1]) {
+      const start = indices.length;
+      const base = ring(sign * half, bevel, sign * Math.PI / 2, 0xffffff);
+      for (let i = 1; i < count - 1; i++) {
+        const a = base + i, b = a + 1;
+        if (sign > 0) indices.push(base, a, b);
+        else indices.push(base, b, a);
+      }
+      geometry.addGroup(start, indices.length - start, sign > 0 ? 1 : 2);
+    }
+    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    return geometry;
+  }
+
+  function cardEdgeMaterial() {
+    return new THREE.MeshStandardMaterial({vertexColors:true, roughness:.59, emissive:0x3a2315});
+  }
+
+
   function createCardFaceTexture(card, opts = {}) {
     const { isMystery = false, isBack = false, isGold = false, isForehead = false } = opts;
     const c = document.createElement('canvas');
@@ -333,42 +404,7 @@ window.StuckOnMe3D = (() => {
       ctx.font = '900 36px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillText('猜猜我是谁', 160, 330);
     } else {
-      // storybook-illustration card style: crisp cream border, pale square art frame, bold dark label
-      ctx.fillStyle = isGold ? '#f7b92c' : '#d2b48c';
-      ctx.fillRect(0, 0, 320, 400);
-
-      drawRoundedRect(ctx, 10, 10, 300, 380, 22);
-      ctx.fillStyle = isGold ? '#fff8d9' : '#fbf6ea';
-      ctx.fill();
-
-      // Pale illustration square frame
-      drawRoundedRect(ctx, 28, 28, 264, 240, 16);
-      const seed = Array.from(card.id).reduce((sum,ch) => sum + ch.charCodeAt(0),0);
-      ctx.fillStyle = isGold ? '#ffe087' : ['#b7dfd5','#ffd6b0','#e5d8f4','#c3ddf1','#fad1ca'][seed%5];
-      ctx.fill();
-      ctx.strokeStyle = isGold ? '#e09112' : '#cbb99d';
-      ctx.lineWidth = isGold ? 6 : 3;
-      ctx.stroke();
-
-      ctx.strokeStyle = '#fff9eb';
-      ctx.setLineDash([10,8]);
-      drawRoundedRect(ctx,37,37,246,222,16);
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      if (!window.drawAnimalPatch(ctx, card.id)) {
-        ctx.font = '164px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-        ctx.fillText(card.emoji || '🃏', 160, 156, 228);
-      }
-
-      // Bold dark storybook label beneath
-      const name = card.name || '';
-      const fontSize = name.length <= 3 ? (isForehead ? 78 : 73) : name.length === 4 ? 63 : 53;
-      ctx.fillStyle = '#23160d';
-      ctx.font = `900 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-      ctx.fillText(name, 160, 332, 276);
+      window.CardArt.face(ctx,card,isGold,isForehead);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -1004,11 +1040,9 @@ window.StuckOnMe3D = (() => {
       foreheadCardGroup.rotation.x = -0.07;
       foreheadCardGroup.rotation.z = (Math.random() - 0.5) * 0.07;
 
-      const cardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.64, 0.024), [
-        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
-        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
-        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
-        new THREE.MeshStandardMaterial({ color: 0xd8bc92 }),
+      const thickness = .043;
+      const cardMesh = new THREE.Mesh(createCardGeometry(.52, .64, thickness), [
+        cardEdgeMaterial(),
         foreheadMat,
         new THREE.MeshStandardMaterial({ color: 0xc49d71 })
       ]);
@@ -1019,7 +1053,7 @@ window.StuckOnMe3D = (() => {
         new THREE.BoxGeometry(0.24, 0.075, 0.012),
         new THREE.MeshStandardMaterial({ color: 0xf4e3be, roughness: 0.85, transparent: true, opacity: 0.92 })
       );
-      tapeStrip.position.set(0, -0.317, 0.016);
+      tapeStrip.position.set(0, -.317, thickness/2 + .004);
       tapeStrip.rotation.z = 0.09;
       foreheadCardGroup.add(cardMesh, tapeStrip);
       foreheadCardGroup.visible = Boolean(opts.showMysteryCard);
@@ -1220,18 +1254,19 @@ window.StuckOnMe3D = (() => {
         entry.crown.visible = room.crownHolderId === p.id;
 
         // 3-Balloon Lives next to seat
-        const showBalloons = room.phase === 'playing' && room.livesMode === 3 && !p.exploded;
+        const showBalloons = room.phase === 'playing' && room.livesMode === 3 && !p.exploded && !p.solved && !room.finalPlayerId;
         entry.balloonsGroup.visible = showBalloons;
         entry.balloonMeshes.forEach((b, i) => { b.visible = i < p.lives; });
 
         // Overhead Name + Forehead Card Name Label
         const isTurn = room.phase === 'playing' && room.currentTurnId === p.id;
         const isMe = p.id === myPlayerId;
-        const balloonsStr = room.livesMode === 3 && !p.exploded && room.phase === 'playing' ? ' 🎈' + p.lives : '';
+        const balloonsStr = showBalloons ? ' 🎈' + p.lives : '';
         const cardSub = room.phase === 'lobby'
           ? (p.isHost ? '👑 房主' : '已入座')
+          : p.solved ? `第${p.guessRank}名 · ${p.roundPoints}分`
           : p.exploded
-          ? '💥 已爆掉'
+          ? (p.failure==='timeout' ? '超时' : p.failure==='passed' ? '放弃' : '已出局')
           : p.card
           ? this.escapeHtml(p.card.name)
           : `剩 ${24 - (p.eliminatedCount || 0)} 张`;
@@ -1311,12 +1346,18 @@ window.StuckOnMe3D = (() => {
 
     syncCardRack(boardCards, eliminatedIds) {
       const key = boardCards.map(c => c.id).join(',') + '|' + this.rackColumns();
-      if (key !== this.currentBoardCardsKey) {
+      const rebuilt = key !== this.currentBoardCardsKey;
+      if (rebuilt) {
         this.buildCardRack(boardCards);
         this.currentBoardCardsKey = key;
         this.fitRack();
       }
       this.updateCardRackStates(eliminatedIds);
+      if (rebuilt) {
+        // Rotation and reconnect must start directly in the saved pose.
+        for (const tile of this.cardTiles) tile.fold = tile.eliminated ? 1 : 0;
+        this.animateRack(0);
+      }
     }
 
     // The wide table leaves space for two glazed cups just outside the card slots.
@@ -1365,45 +1406,59 @@ window.StuckOnMe3D = (() => {
       }
 
       const cols = this.rackColumns(), rows = Math.ceil(cards.length / cols);
-      const pitch = cols === 8 ? 1.29 : 1.16;
+      const cardWidth = 1.12;
+      const pitch = cols === 8 ? 1.43 : 1.305;
+      this.slotHalfWidth = pitch * .49;
       const width = cols*pitch+.18;
       if(cols===8) this.addTableDetails(width);
-      const wood = new THREE.MeshStandardMaterial({ map:this.walnutTex, color:0xcf9177, roughness:.74 });
+      const wood = new THREE.MeshStandardMaterial({ map:this.walnutTex, color:0xcf9177, emissive:0x321712, roughness:.74 });
       const brass = new THREE.MeshStandardMaterial({ color:0xffc25f, roughness:.38, metalness:.28 });
-      const edge = new THREE.MeshStandardMaterial({ color:0xb68e69 });
-      const cardGeo = new THREE.BoxGeometry(1,1.13,.042);
-      cardGeo.clearGroups();
-      cardGeo.addGroup(0,24,0);
-      cardGeo.addGroup(24,6,1);
-      cardGeo.addGroup(30,6,0);
-      const stepGeo = new THREE.BoxGeometry(width,.64,1.36);
+      const edge = cardEdgeMaterial();
+      const cardGeo = createCardGeometry(cardWidth, 1.13, RACK_THICKNESS);
+      // One batch of soft contact shadows where the cards meet the wooden steps.
+      const contacts = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(1.44, .54).rotateX(-Math.PI/2),
+        new THREE.MeshBasicMaterial({
+          map:this.contactTexture, transparent:true, depthWrite:false, opacity:.76, toneMapped:false
+        }), cards.length
+      );
+      const contactMatrix = new THREE.Matrix4();
+      this.rackGroup.add(contacts);
+      const rise=1.085, run=1.47;
+      const stepGeo = new THREE.BoxGeometry(width,rise,run);
+      const lipGeo = new THREE.BoxGeometry(width,.33,run);
       const rodGeo = new THREE.CylinderGeometry(.043,.043,width+.05,12);
-      this.rackGroup.rotation.x=.565;
-      this.rackCamera.position.z = cols===8 ? 12.4 : cols===6 ? 22 : 39;
-      const back = this.getCardTex('__back__',null,{isBack:true});
+      this.rackGroup.rotation.x=.51;
+      this.rackCamera.position.z = cols===8 ? 17 : cols===6 ? 26 : 43;
+      const back = new THREE.MeshBasicMaterial({
+        map:this.getCardTex('__back__',null,{isBack:true}),color:0xd1a47e,toneMapped:false
+      });
       for (let row=0;row<rows;row++) {
         const r=row-(rows-1)/2;
-        const y=-r*.615, z=r*1.34;
-        const step=new THREE.Mesh(stepGeo,wood);
-        step.position.set(0,y-.396,z-.59);
+        // Leave a full card length on the player's side of each hinge.
+        const y=-r*rise, z=r*run-.58;
+        const step=new THREE.Mesh(row===rows-1 ? lipGeo : stepGeo,wood);
+        step.position.set(0,y-RACK_THICKNESS/2-.001-step.geometry.parameters.height/2,z+.46);
         const hinge=new THREE.Mesh(rodGeo,brass);
         hinge.rotation.z=Math.PI/2;
-        hinge.position.set(0,y-.031,z+.031);
+        hinge.position.set(0,y,z-RACK_THICKNESS/2);
         this.rackGroup.add(step,hinge);
         for (let col=0;col<cols;col++) {
           const card=cards[row*cols+col];
           if (!card) continue;
           const front = this.getCardTex('front_'+card.id,card,{});
-          const face = new THREE.MeshBasicMaterial({map:front,toneMapped:false});
-          const mesh=new THREE.Mesh(cardGeo,[edge,face]);
+          const face = new THREE.MeshBasicMaterial({map:front,color:PAPER_COLOR,toneMapped:false});
+          const mesh=new THREE.Mesh(cardGeo,[edge,face,back]);
           mesh.position.y=.579;
           mesh.userData.cardId=card.id;
           const pivot=new THREE.Group();
-          pivot.rotation.x=-.23;
+          pivot.rotation.x=CARD_LEAN;
           pivot.position.set((col-(cols-1)/2)*pitch,y,z);
+          contactMatrix.setPosition(pivot.position.x+.03, y-RACK_THICKNESS/2+.003, z+.075);
+          contacts.setMatrixAt(row*cols+col, contactMatrix);
           pivot.add(mesh);
           this.rackGroup.add(pivot);
-          this.cardTiles.push({card,mesh,pivot,front,face,back,baseY:y,fold:0,velocity:0});
+          this.cardTiles.push({card,mesh,pivot,front,face,baseY:y,fold:0,velocity:0});
         }
       }
     }
@@ -1422,7 +1477,7 @@ window.StuckOnMe3D = (() => {
       let top=-Infinity, bottom=Infinity, right=0;
       for (const tile of this.cardTiles) {
         // Project both the standing card and the folded one, including hit slop.
-        for(const [dx,dy,dz] of [[.57,1.22,-.27],[.57,-.065,.08],[.57,0,-1.21]]) {
+        for(const [dx,dy,dz] of [[this.slotHalfWidth,1.22,-.27],[this.slotHalfWidth,-RACK_THICKNESS/2-.025,1.21],[this.slotHalfWidth,.6,.98]]) {
           point.copy(tile.pivot.position);
           point.x=Math.abs(point.x)+dx;
           point.y=tile.baseY+dy;
@@ -1434,7 +1489,7 @@ window.StuckOnMe3D = (() => {
           right=Math.max(right,point.x/depth);
         }
       }
-      const fraction=cols===8 ? (h<510 ? .398 : .356) : cols===6 ? .468 : .565;
+      const fraction=cols===8 ? (h<510 ? .45 : .41) : cols===6 ? .515 : .61;
       const scale=Math.min(frame.width/(right*2),frame.height*fraction/(top-bottom));
       const y0=frame.bottom-6+scale*bottom;
       this.rackTop=y0-scale*top;
@@ -1446,10 +1501,17 @@ window.StuckOnMe3D = (() => {
         const anchor=tile.pivot.position;
         point.set(anchor.x,tile.baseY,anchor.z).applyMatrix4(this.rackGroup.matrixWorld);
         const base=y0-point.y*scale/(camera.position.z-point.z);
-        point.set(anchor.x,tile.baseY+.56,anchor.z-.135).applyMatrix4(this.rackGroup.matrixWorld);
+        point.set(anchor.x,tile.baseY+.579*Math.cos(CARD_LEAN),anchor.z+.579*Math.sin(CARD_LEAN)).applyMatrix4(this.rackGroup.matrixWorld);
         const unit=scale/(camera.position.z-point.z);
         const cx=x0+point.x*unit;
-        tile.slot={x:cx,y:y0-point.y*unit,halfWidth:unit*.566,base,unit};
+        tile.slot={x:cx,y:y0-point.y*unit,halfWidth:unit*this.slotHalfWidth,base,unit};
+        // The folded card extends down toward the player, beyond the upright hit area.
+        point.set(anchor.x,tile.baseY+RACK_THICKNESS/2,anchor.z+.579).applyMatrix4(this.rackGroup.matrixWorld);
+        const flatUnit=scale/(camera.position.z-point.z);
+        const x=x0+point.x*flatUnit, y=y0-point.y*flatUnit;
+        point.set(anchor.x,tile.baseY+RACK_THICKNESS/2,anchor.z+1.144).applyMatrix4(this.rackGroup.matrixWorld);
+        const end=y0-point.y*scale/(camera.position.z-point.z);
+        tile.flatSlot={x,y,unit:flatUnit,halfWidth:flatUnit*this.slotHalfWidth,end};
       }
     }
 
@@ -1458,12 +1520,12 @@ window.StuckOnMe3D = (() => {
       const removed=new Set(this.lastEliminatedIds);
       const drag=this.gesture;
       if (drag?.moved && drag.ids) {
-        drag.ids.forEach(id=>drag.remove ? removed.add(id) : removed.delete(id));
+        drag.ids.forEach(id=>removed.add(id));
       }
       for(const tile of this.cardTiles){
         tile.eliminated=removed.has(tile.card.id);
         tile.gold=this.guessMode && !tile.eliminated;
-        tile.upright=tile.gold ? this.getCardTex('gold_'+tile.card.id,tile.card,{isGold:true}) : tile.front;
+        tile.face.map=tile.gold ? this.getCardTex('gold_'+tile.card.id,tile.card,{isGold:true}) : tile.front;
       }
     }
 
@@ -1478,13 +1540,14 @@ window.StuckOnMe3D = (() => {
         const goal=tile.eliminated ? 1 : 0;
         // Critically damped hinge. Reversing mid-flip retains its velocity.
         const delta=tile.fold-goal;
-        const v=tile.velocity+22*delta, decay=Math.exp(-22*dt);
+        const v=tile.velocity+18*delta, decay=Math.exp(-18*dt);
         tile.fold=goal+(delta+v*dt)*decay;
-        tile.velocity=(tile.velocity-22*v*dt)*decay;
-        tile.pivot.rotation.x=-.23-(Math.PI/2-.23)*tile.fold;
+        tile.velocity=(tile.velocity-18*v*dt)*decay;
+        // Positive X carries the top edge toward +Z (the player), picture face down.
+        tile.pivot.rotation.x=CARD_LEAN+(Math.PI/2-CARD_LEAN)*tile.fold;
+        // Keep the print easy to read upright and shade it as it turns away from the lamp.
+        tile.face.color.copy(PAPER_COLOR).multiplyScalar(1 - .58 * tile.fold);
         tile.pivot.position.y=tile.baseY+(tile.gold ? .036 : 0);
-        tile.face.map=tile.fold>.58 ? tile.back : tile.upright;
-        tile.face.color.setHex(tile.fold>.58 ? 0xc69878 : 0xfff9ef);
       }
     }
 
@@ -1685,10 +1748,14 @@ window.StuckOnMe3D = (() => {
       for (const tile of this.cardTiles) {
         const slot=tile.slot;
         if (!slot) continue;
-        const dx=Math.abs(clientX-slot.x);
-        const dy=Math.abs(clientY-slot.y);
-        if (dx>slot.halfWidth || dy>slot.unit*.607) continue;
-        const distance=(dx*dx+dy*dy)/(slot.unit*slot.unit);
+        const flat=tile.flatSlot;
+        const target=clientY>slot.base ? flat : slot;
+        if(target===flat && !tile.eliminated && tile.fold<.5 && clientY>slot.base+.1*slot.unit) continue;
+        if(clientY<slot.y-slot.unit*.607 || clientY>flat.end+.045*flat.unit) continue;
+        const dx=Math.abs(clientX-target.x);
+        if (dx>target.halfWidth) continue;
+        const dy=clientY-target.y;
+        const distance=(dx*dx+dy*dy)/(target.unit*target.unit);
         if(distance<best){ best=distance; id=tile.card.id; }
       }
       return id;
@@ -1732,7 +1799,6 @@ window.StuckOnMe3D = (() => {
           const id = this.raycastCardAt(start.x,start.y);
           if (id) {
             drag.ids = new Set([id]);
-            drag.remove = !this.lastEliminatedIds.includes(id);
           }
         }
       });
@@ -1783,7 +1849,7 @@ window.StuckOnMe3D = (() => {
         if (drag.moved) {
           this.lastTap = null;
           if (drag.ids) {
-            this.callbacks.onSwipeCards?.([...drag.ids],drag.remove);
+            this.callbacks.onSwipeCards?.([...drag.ids]);
             this.updateCardRackStates(this.lastEliminatedIds);
           }
           return;

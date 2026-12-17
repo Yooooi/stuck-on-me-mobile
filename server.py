@@ -16,7 +16,8 @@ DECKS_FILE = BASE_DIR / "data" / "decks.json"
 
 ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 MAX_PLAYERS = 8
-TURN_DURATION_SECONDS = 120
+TURN_DURATION_SECONDS = 50
+SERVER_PORT = web.AppKey("port", int)
 
 # Official 8 Stuck On Me felt puppet presets
 AVATAR_IDS = ["gumdrop", "button", "pretzel", "pine", "tomato", "chestnut", "hazel", "caramel"]
@@ -44,40 +45,38 @@ def load_decks() -> List[Dict[str, Any]]:
 DECKS = load_decks()
 
 
-def get_deck_summaries() -> List[Dict[str, Any]]:
-    return [
-        {
-            "id": d["id"],
-            "name": d["name"],
-            "icon": d["icon"],
-            "description": d["description"],
-            "color": d["color"],
-            "isMix": bool(d.get("isMix", False)),
-            "count": 24 if d.get("isMix") else len(d["cards"]),
-        }
-        for d in DECKS
-    ]
+DECK_BY_ID = {d["id"]: d for d in DECKS}
+BOARD_SIZE = 24
+COVER_INDEX = {"kitchen": 2, "science": 10, "movies": 10, "numbers": 7, "bugs": 1, "places": 30, "nature": 6}
+DECK_SUMMARIES = [
+    {**{key: d[key] for key in ("id", "name", "icon", "color", "description")},
+     "count": len(d["cards"]), "cover": d["cards"][COVER_INDEX.get(d["id"], 0)]}
+    for d in DECKS
+]
 
 
-def get_deck_by_id(deck_id: str) -> Dict[str, Any]:
-    for d in DECKS:
-        if d["id"] == deck_id:
-            return d
-    return DECKS[0]
+def parse_deck_selection(value: Any) -> List[str]:
+    # Older clients sent one deckId, including "mix".
+    if isinstance(value, str):
+        value = list(DECK_BY_ID) if value == "mix" else [value]
+    if not isinstance(value, list) or not 1 <= len(value) <= len(DECKS):
+        raise ValueError("请选择至少一个主题")
+    if any(not isinstance(key, str) or key not in DECK_BY_ID for key in value):
+        raise ValueError("卡包不存在，请刷新页面")
+    selected = set(value)
+    return [key for key in DECK_BY_ID if key in selected]
 
 
-def sample_deck_cards(deck_id: str) -> List[Dict[str, Any]]:
-    deck = get_deck_by_id(deck_id)
-    if deck.get("isMix"):
-        pool: List[Dict[str, Any]] = []
-        for d in DECKS:
-            if not d.get("isMix"):
-                pool.extend(d["cards"])
-        random.shuffle(pool)
-        return pool[:24]
-    cards = list(deck["cards"])
-    random.shuffle(cards)
-    return cards[:24]
+def deck_info(deck_ids: List[str]) -> Dict[str, Any]:
+    if len(deck_ids) == 1:
+        return DECK_BY_ID[deck_ids[0]]
+    name = "全主题混合" if len(deck_ids) == len(DECKS) else f"{len(deck_ids)} 个主题混合"
+    return {"id": "mix", "name": name, "icon": "🎲", "color": "#965739"}
+
+
+def sample_deck_cards(deck_ids: List[str]) -> List[Dict[str, Any]]:
+    pool = [card for key in deck_ids for card in DECK_BY_ID[key]["cards"]]
+    return random.sample(pool, BOARD_SIZE)
 
 
 def get_lan_ip() -> str:
@@ -115,10 +114,14 @@ class Player:
         self.ws: Optional[web.WebSocketResponse] = None
         self.card: Optional[Dict[str, Any]] = None
         self.eliminated_ids: List[str] = []
+        self.board_seq = 0
         self.lives = 1
         self.exploded = False
         self.solved = False
         self.questions_asked = 0
+        self.round_points = 0
+        self.guess_rank: Optional[int] = None
+        self.failure: Optional[str] = None
         self.points = 0
         self.wins = 0
         self.last_seen = time.time()
@@ -130,14 +133,17 @@ class Room:
         self.host_id = host_id
         self.players: Dict[str, Player] = {}
         self.player_order: List[str] = []
-        self.deck_id = "animals"
+        self.deck_ids = ["animals"]
         self.lives_mode = 1  # 1 = 标准模式(猜错爆棉花), 3 = 3气球生命模式
         self.phase = "lobby"  # lobby | playing | finished
         self.board_cards: List[Dict[str, Any]] = []
         self.turn_order: List[str] = []
         self.current_turn_id: Optional[str] = None
-        self.turn_started_at: float = time.time()
+        self.turn_id = 0  # Unique even after a rematch or a full trip around the table.
+        self.turn_deadline = 0.0
         self.round_number = 0
+        self.final_player_id: Optional[str] = None
+        self.guess_lock = asyncio.Lock()
         self.winner_id: Optional[str] = None
         self.crown_holder_id: Optional[str] = None  # playerId or "mochi"
         self.finish_reason: Optional[str] = None
@@ -177,6 +183,8 @@ class Room:
         self.is_practice = False
 
     def start_game(self, practice: bool = False) -> Optional[str]:
+        if self.phase == "playing":
+            return "本局已经开始"
         self.remove_bots()
         humans = [p for p in self.human_players() if p.connected]
         if not practice and len(humans) < 2:
@@ -197,16 +205,21 @@ class Room:
         if len(active) < 2:
             return "至少需要 2 位玩家才能开始游戏"
 
-        self.board_cards = sample_deck_cards(self.deck_id)
+        self.board_cards = sample_deck_cards(self.deck_ids)
         deal_pool = list(self.board_cards)
         random.shuffle(deal_pool)
 
+        for p in self.all_players():
+            p.guess_rank = None
+            p.round_points = 0
+            p.failure = None
+            p.solved = False
         for idx, p in enumerate(active):
             p.card = deal_pool[idx % len(deal_pool)]
             p.eliminated_ids = []
+            p.board_seq = 0
             p.lives = self.lives_mode
             p.exploded = False
-            p.solved = False
             p.questions_asked = 0
 
         for p in self.all_players():
@@ -216,38 +229,98 @@ class Room:
                 p.lives = 0
 
         human_active_ids = [p.id for p in active if not p.is_bot]
-        random.shuffle(human_active_ids)
-        self.turn_order = human_active_ids
+        # Random starting player, then follow the seats in their original order.
+        first = random.randrange(len(human_active_ids)) if human_active_ids else 0
+        self.turn_order = human_active_ids[first:] + human_active_ids[:first]
+        self.turn_order.extend(p.id for p in active if p.is_bot)
         self.current_turn_id = self.turn_order[0] if self.turn_order else None
-        self.turn_started_at = time.time()
+        self.begin_turn()
         self.phase = "playing"
         self.round_number += 1
+        self.final_player_id = None
+        self.crown_holder_id = None
         self.winner_id = None
         self.finish_reason = None
         self.guessing_player_id = None
         self.touch()
         return None
 
+    def begin_turn(self) -> None:
+        self.turn_id += 1
+        self.turn_deadline = time.monotonic() + TURN_DURATION_SECONDS
+
     def advance_turn(self, count_question: bool = True) -> None:
-        if count_question and self.current_turn_id and self.current_turn_id in self.players:
-            self.players[self.current_turn_id].questions_asked += 1
-        alive_ids = [
-            pid for pid in self.turn_order
-            if pid in self.players and not self.players[pid].exploded and not self.players[pid].solved and not self.players[pid].is_bot
-        ]
-        if not alive_ids:
-            self.current_turn_id = None
-            return
-        if self.current_turn_id in alive_ids:
-            idx = alive_ids.index(self.current_turn_id)
-            self.current_turn_id = alive_ids[(idx + 1) % len(alive_ids)]
-        else:
-            self.current_turn_id = alive_ids[0]
-        self.turn_started_at = time.time()
+        current = self.current_turn_id
+        if count_question and current in self.players:
+            self.players[current].questions_asked += 1
+        # Walk the original order even if the current seat has just been eliminated.
+        start = self.turn_order.index(current) + 1 if current in self.turn_order else 0
+        for pid in self.turn_order[start:] + self.turn_order[:start]:
+            p = self.players.get(pid)
+            if p and (p.connected or p.is_bot) and not p.exploded and not p.solved:
+                self.current_turn_id = pid
+                self.begin_turn()
+                return
+        # A temporarily disconnected player can resume this round on reconnect.
+
+    def finish_round(self, reason: str) -> None:
+        self.phase = "finished"
+        self.current_turn_id = None
+        self.finish_reason = reason
+        self.guessing_player_id = None
         self.touch()
 
+    def fail_final_turn(self, reason: str) -> None:
+        player = self.players[self.final_player_id]
+        player.failure = reason
+        player.lives = 0
+        player.exploded = True
+        self.finish_round(reason)
+
+    def resolve_guess(self, player: Player, card: Dict[str, Any]) -> Dict[str, Any]:
+        """Settle a validated guess once, before broadcasting any new state."""
+        correct = card["id"] == player.card["id"]
+        previous_level = self.party_level
+        if correct:
+            player.guess_rank = 1 + sum(p.solved for p in self.human_players())
+            player.solved = True
+            player.round_points = {1: 7, 2: 5}.get(player.guess_rank, 4)
+            player.points += player.round_points
+            if player.guess_rank == 1:
+                self.winner_id = self.crown_holder_id = player.id
+                player.wins += 1
+                self.party_level = min(3, self.party_level + 1)
+        else:
+            if card["id"] not in player.eliminated_ids:
+                player.eliminated_ids.append(card["id"])
+            player.lives = 0 if self.final_player_id == player.id else player.lives - 1
+            if player.lives <= 0:
+                player.failure = "wrong"
+                player.exploded = True
+
+        participants = [p for p in self.human_players() if p.card is not None]
+        remaining = [p for p in participants if not p.solved and not p.exploded]
+        self.guessing_player_id = None
+        if not remaining:
+            self.finish_round("complete" if self.winner_id else "all_wrong")
+        elif len(remaining) == 1 and len(participants) > 1:
+            # Start a full final turn even when this was already the active seat.
+            self.final_player_id = self.current_turn_id = remaining[0].id
+            self.begin_turn()
+        elif self.current_turn_id == player.id:
+            self.advance_turn(count_question=False)
+        return {
+            "type": "guess_result", "correct": correct, "playerId": player.id,
+            "playerName": player.name, "avatar": player.avatar, "guessedCard": card,
+            "actualCard": player.card if correct or player.exploded else None,
+            "guessRank": player.guess_rank, "earnedPoints": player.round_points if correct else 0,
+            "exploded": player.exploded, "remainingLives": player.lives,
+            "maxLives": self.lives_mode, "partyLevel": self.party_level,
+            "partyLeveledUp": self.party_level > previous_level,
+        }
+
     def state_for_player(self, viewer_id: str) -> Dict[str, Any]:
-        deck = get_deck_by_id(self.deck_id)
+        deck = deck_info(self.deck_ids)
         viewer = self.players.get(viewer_id)
         players_payload = []
 
@@ -274,6 +347,9 @@ class Room:
                     "exploded": p.exploded,
                     "solved": p.solved,
                     "points": p.points,
+                    "roundPoints": p.round_points,
+                    "guessRank": p.guess_rank,
+                    "failure": p.failure,
                     "wins": p.wins,
                     "questionsAsked": p.questions_asked,
                     "card": p.card if reveal_card else None,
@@ -281,14 +357,16 @@ class Room:
                 }
             )
 
-        elapsed = max(0, int(time.time() - self.turn_started_at))
-        turn_remaining = max(0, TURN_DURATION_SECONDS - elapsed) if self.phase == "playing" else TURN_DURATION_SECONDS
+        remaining_ms = TURN_DURATION_SECONDS * 1000
+        if self.phase == "playing":
+            remaining_ms = max(0, round((self.turn_deadline - time.monotonic()) * 1000))
 
         return {
             "code": self.code,
             "hostId": self.host_id,
             "phase": self.phase,
-            "deckId": self.deck_id,
+            "deckId": deck["id"],
+            "deckIds": self.deck_ids,
             "deckName": deck["name"],
             "deckIcon": deck["icon"],
             "deckColor": deck["color"],
@@ -296,17 +374,21 @@ class Room:
             "roundNumber": self.round_number,
             "isPractice": self.is_practice,
             "currentTurnId": self.current_turn_id,
-            "turnRemaining": turn_remaining,
+            "turnId": self.turn_id,
+            "turnRemaining": (remaining_ms + 999) // 1000,
+            "turnRemainingMs": remaining_ms,
             "turnDuration": TURN_DURATION_SECONDS,
+            "finalPlayerId": self.final_player_id,
             "winnerId": self.winner_id,
             "crownHolderId": self.crown_holder_id,
             "finishReason": self.finish_reason,
             "partyLevel": self.party_level,
             "guessingPlayerId": self.guessing_player_id,
             "boardCards": self.board_cards if self.phase in ("playing", "finished") else [],
+            "boardSeq": viewer.board_seq if viewer else 0,
             "myEliminatedIds": list(viewer.eliminated_ids) if viewer else [],
             "players": players_payload,
-            "decks": get_deck_summaries(),
+            "decks": DECK_SUMMARIES if self.phase == "lobby" else [],
         }
 
 
@@ -347,6 +429,44 @@ async def broadcast_event(room: Room, event: Dict[str, Any]) -> None:
             tasks.append(send_json(p.ws, event))
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def broadcast_turn_state(room: Room, old_turn: int) -> None:
+    turn_id = room.turn_id
+    await broadcast_room_state(room)
+    if room.phase == "playing" and room.turn_id == turn_id and old_turn != turn_id:
+        speaker = room.players[room.current_turn_id]
+        await broadcast_event(room, {"type": "turn_changed", "turnId": turn_id,
+                                     "playerId": speaker.id, "playerName": speaker.name})
+
+
+async def pass_turn(room: Room, expected_turn: int, count_question: bool = True) -> None:
+    # Check and advance before yielding. A late tap can never skip the next seat.
+    if room.phase != "playing" or room.guessing_player_id or expected_turn != room.turn_id:
+        return
+    if room.final_player_id:
+        room.fail_final_turn("timeout" if time.monotonic() >= room.turn_deadline else "passed")
+    else:
+        room.advance_turn(count_question)
+    await broadcast_turn_state(room, expected_turn)
+
+
+async def turn_clock() -> None:
+    # One server clock for all rooms, independent of phones sleeping or throttling timers.
+    while True:
+        await asyncio.sleep(0.1)
+        now = time.monotonic()
+        due = [
+            pass_turn(room, room.turn_id)
+            for room in ROOMS.values()
+            if room.phase == "playing" and now >= room.turn_deadline
+            and not room.guessing_player_id
+            and (room.final_player_id or any(
+                p.connected and not p.exploded and not p.solved for p in room.human_players()
+            ))
+        ]
+        if due:
+            await asyncio.gather(*due)
 
 
 async def handle_ws(request: web.Request) -> web.WebSocketResponse:
@@ -443,6 +563,8 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
 
             room = current_room
             player = room.players[current_player_id]
+            if player.ws is not ws:
+                break
             room.touch()
 
             if action == "update_profile":
@@ -458,9 +580,15 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 if room.host_id != player.id:
                     await send_json(ws, {"type": "error", "message": "只有房主可以修改房间设置"})
                     continue
-                if "deckId" in data:
-                    deck = get_deck_by_id(str(data["deckId"]))
-                    room.deck_id = deck["id"]
+                if room.phase != "lobby":
+                    await send_json(ws, {"type": "error", "message": "请在大厅修改设置"})
+                    continue
+                if "deckIds" in data or "deckId" in data:
+                    try:
+                        room.deck_ids = parse_deck_selection(data.get("deckIds", data.get("deckId")))
+                    except ValueError as exc:
+                        await send_json(ws, {"type": "error", "message": str(exc)})
+                        continue
                 if "livesMode" in data:
                     mode = int(data["livesMode"])
                     if mode in (1, 3):
@@ -482,7 +610,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     {
                         "type": "game_started",
                         "roundNumber": room.round_number,
-                        "deckName": get_deck_by_id(room.deck_id)["name"],
+                        "deckName": deck_info(room.deck_ids)["name"],
                     },
                 )
 
@@ -492,6 +620,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     continue
                 room.remove_bots()
                 room.phase = "lobby"
+                room.final_player_id = None
                 room.board_cards = []
                 room.current_turn_id = None
                 room.winner_id = None
@@ -502,78 +631,54 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                     p.eliminated_ids = []
                     p.exploded = False
                     p.solved = False
+                    p.guess_rank = None
+                    p.round_points = 0
+                    p.failure = None
                     p.lives = room.lives_mode
                 await broadcast_room_state(room)
 
-            elif action == "toggle_card":
-                if room.phase != "playing":
+            elif action in ("toggle_card", "batch_toggle_cards"):
+                if room.phase != "playing" or data.get("roundNumber", room.round_number) != room.round_number:
                     continue
-                card_id = str(data.get("cardId") or "")
-                force_state = data.get("eliminated")  # optional bool for swipe-knock
-                valid_ids = {c["id"] for c in room.board_cards}
-                if card_id not in valid_ids:
+                seq = data.get("boardSeq", player.board_seq + 1)
+                if type(seq) is not int or seq < 1:
                     continue
-                if force_state is True:
-                    if card_id not in player.eliminated_ids:
-                        player.eliminated_ids.append(card_id)
-                elif force_state is False:
-                    if card_id in player.eliminated_ids:
-                        player.eliminated_ids.remove(card_id)
-                else:
-                    if card_id in player.eliminated_ids:
-                        player.eliminated_ids.remove(card_id)
-                    else:
-                        player.eliminated_ids.append(card_id)
-                await send_json(ws, {"type": "board_sync", "myEliminatedIds": list(player.eliminated_ids)})
+                batch = action == "batch_toggle_cards"
+                ids = data.get("cardIds") if batch else [data.get("cardId")]
+                if not isinstance(ids, list) or not 1 <= len(ids) <= BOARD_SIZE:
+                    continue
+                valid = {c["id"] for c in room.board_cards}
+                if any(not isinstance(cid, str) or cid not in valid for cid in ids):
+                    continue
+                if seq > player.board_seq:
+                    # A swipe only folds. Only an explicit tap on one card can restore it.
+                    for cid in ids:
+                        was_down = cid in player.eliminated_ids
+                        down = batch or data.get("eliminated", not was_down)
+                        if down and not was_down:
+                            player.eliminated_ids.append(cid)
+                        elif down is False and was_down:
+                            player.eliminated_ids.remove(cid)
+                    player.board_seq = seq
+                await send_json(ws, {"type": "board_sync", "roundNumber": room.round_number,
+                                     "boardSeq": player.board_seq, "myEliminatedIds": list(player.eliminated_ids)})
                 await broadcast_event(
                     room,
                     {"type": "player_progress", "playerId": player.id, "eliminatedCount": len(player.eliminated_ids)},
-                )
-
-            elif action == "batch_toggle_cards":
-                if room.phase != "playing":
-                    continue
-                card_ids = data.get("cardIds") or []
-                eliminated = bool(data.get("eliminated", True))
-                valid_ids = {c["id"] for c in room.board_cards}
-                for cid in card_ids:
-                    cid = str(cid)
-                    if cid not in valid_ids:
-                        continue
-                    if eliminated and cid not in player.eliminated_ids:
-                        player.eliminated_ids.append(cid)
-                    elif not eliminated and cid in player.eliminated_ids:
-                        player.eliminated_ids.remove(cid)
-                await send_json(ws, {"type": "board_sync", "myEliminatedIds": list(player.eliminated_ids)})
-                await broadcast_event(
-                    room,
-                    {"type": "player_progress", "playerId": player.id, "eliminatedCount": len(player.eliminated_ids)},
-                )
-
-            elif action == "reset_board":
-                if room.phase != "playing":
-                    continue
-                player.eliminated_ids = []
-                await send_json(ws, {"type": "board_sync", "myEliminatedIds": []})
-                await broadcast_event(
-                    room,
-                    {"type": "player_progress", "playerId": player.id, "eliminatedCount": 0},
                 )
 
             elif action == "next_turn":
-                if room.phase != "playing":
+                if room.phase != "playing" or room.guessing_player_id:
+                    continue
+                if data.get("turnId", room.turn_id) != room.turn_id:
+                    continue
+                if room.final_player_id and room.final_player_id != player.id:
+                    await send_json(ws, {"type": "error", "message": "最后一轮只能由本人提交或放弃"})
                     continue
                 if room.current_turn_id != player.id and room.host_id != player.id:
                     await send_json(ws, {"type": "error", "message": "现在还没轮到你提问哦"})
                     continue
-                room.advance_turn(count_question=True)
-                await broadcast_room_state(room)
-                if room.current_turn_id and room.current_turn_id in room.players:
-                    next_p = room.players[room.current_turn_id]
-                    await broadcast_event(
-                        room,
-                        {"type": "turn_changed", "playerId": next_p.id, "playerName": next_p.name},
-                    )
+                await pass_turn(room, room.turn_id)
 
             elif action == "react":
                 reaction_key = str(data.get("reaction") or "")
@@ -604,125 +709,38 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 )
 
             elif action == "make_guess":
-                if room.phase != "playing":
-                    continue
-                if player.exploded or not player.card:
-                    await send_json(ws, {"type": "error", "message": "你已经爆掉了，本局专心回答大家的问题吧！"})
-                    continue
-                if room.guessing_player_id is not None:
-                    await send_json(ws, {"type": "error", "message": "有人正在揭晓答案，请稍等一秒！"})
-                    continue
-
-                card_id = str(data.get("cardId") or "")
-                guessed_card = next((c for c in room.board_cards if c["id"] == card_id), None)
-                if not guessed_card:
-                    await send_json(ws, {"type": "error", "message": "无效的卡牌选择"})
-                    continue
-
-                # Suspenseful Drumroll before reveal (authentic Stuck On Me secret guess!)
-                skip_drumroll = bool(data.get("instant", False))
-                room.guessing_player_id = player.id
-                if not skip_drumroll:
-                    await broadcast_event(
-                        room,
-                        {
-                            "type": "guess_drumroll",
-                            "playerId": player.id,
-                            "playerName": player.name,
-                            "guessedCard": guessed_card,
-                        },
-                    )
-                    await asyncio.sleep(1.55)
-
-                room.guessing_player_id = None
-                if room.phase != "playing":
-                    continue
-
-                if guessed_card["id"] == player.card["id"]:
-                    # Correct guess! Speed bonus if solved within 3 questions!
-                    base_pts = 5
-                    quick_bonus = 2 if player.questions_asked <= 3 else 0
-                    earned = base_pts + quick_bonus
-                    player.points += earned
-                    player.wins += 1
-                    player.solved = True
-                    room.phase = "finished"
-                    room.winner_id = player.id
-                    room.crown_holder_id = player.id
-                    room.finish_reason = "guessed"
-                    prev_party = room.party_level
-                    room.party_level = min(3, room.party_level + 1)
-
-                    await broadcast_event(
-                        room,
-                        {
-                            "type": "guess_result",
-                            "correct": True,
-                            "playerId": player.id,
-                            "playerName": player.name,
-                            "avatar": player.avatar,
-                            "guessedCard": guessed_card,
-                            "actualCard": player.card,
-                            "earnedPoints": earned,
-                            "quickBonus": quick_bonus,
-                            "partyLevel": room.party_level,
-                            "partyLeveledUp": room.party_level > prev_party,
-                        },
-                    )
-                    await broadcast_room_state(room)
-                else:
-                    player.lives -= 1
-                    if guessed_card["id"] not in player.eliminated_ids:
-                        player.eliminated_ids.append(guessed_card["id"])
-
-                    exploded_now = player.lives <= 0
-                    if exploded_now:
-                        player.exploded = True
-
-                    await broadcast_event(
-                        room,
-                        {
-                            "type": "guess_result",
-                            "correct": False,
-                            "exploded": exploded_now,
-                            "remainingLives": max(0, player.lives),
-                            "maxLives": room.lives_mode,
-                            "playerId": player.id,
-                            "playerName": player.name,
-                            "avatar": player.avatar,
-                            "guessedCard": guessed_card,
-                            "actualCard": player.card if exploded_now else None,
-                        },
-                    )
-
-                    alive_humans = [p for p in room.human_players() if not p.exploded and p.card is not None]
-                    total_humans_in_round = [p for p in room.human_players() if p.card is not None]
-
-                    if room.is_practice:
-                        if not alive_humans:
-                            room.phase = "finished"
-                            room.winner_id = None
-                            room.crown_holder_id = "mochi"
-                            room.finish_reason = "all_exploded"
-                    else:
-                        if len(total_humans_in_round) >= 2 and len(alive_humans) == 1:
-                            survivor = alive_humans[0]
-                            survivor.wins += 1
-                            survivor.points += 3
-                            room.phase = "finished"
-                            room.winner_id = survivor.id
-                            room.crown_holder_id = survivor.id
-                            room.finish_reason = "last_standing"
-                        elif len(alive_humans) == 0:
-                            room.phase = "finished"
-                            room.winner_id = None
-                            room.crown_holder_id = "mochi"
-                            room.finish_reason = "all_exploded"
-
-                    if room.phase == "playing" and room.current_turn_id == player.id:
-                        room.advance_turn(count_question=False)
-
-                    await broadcast_room_state(room)
+                # Serialize simultaneous submissions in arrival order, including the reveal.
+                # The deadline is checked at receipt, never after the drumroll.
+                submitted = time.monotonic()
+                round_number = data.get("roundNumber", room.round_number)
+                async with room.guess_lock:
+                    if room.phase != "playing" or room.round_number != round_number:
+                        continue
+                    if player.solved or player.exploded or player.is_bot or not player.card:
+                        await send_json(ws, {"type": "error", "message": "你本局已经不能再猜词了"})
+                        continue
+                    if room.final_player_id and submitted >= room.turn_deadline:
+                        await pass_turn(room, room.turn_id)
+                        continue
+                    card_id = str(data.get("cardId") or "")
+                    guessed = next((c for c in room.board_cards if c["id"] == card_id), None)
+                    if not guessed:
+                        await send_json(ws, {"type": "error", "message": "无效的卡牌选择"})
+                        continue
+                    room.guessing_player_id = player.id
+                    if not data.get("instant"):
+                        await broadcast_event(room, {
+                            "type": "guess_drumroll", "playerId": player.id,
+                            "playerName": player.name, "guessedCard": guessed,
+                        })
+                        await asyncio.sleep(1.55)
+                    if room.phase != "playing" or room.round_number != round_number:
+                        continue
+                    old_turn = room.turn_id
+                    result = room.resolve_guess(player, guessed)
+                    await broadcast_event(room, result)
+                    if room.round_number == round_number and room.phase != "lobby":
+                        await broadcast_turn_state(room, old_turn)
 
             elif action == "leave_room":
                 explicit_leave = True
@@ -755,12 +773,13 @@ async def api_health(_: web.Request) -> web.Response:
     return web.json_response({"ok": True, "rooms": len(ROOMS)})
 
 
-async def api_decks(_: web.Request) -> web.Response:
-    return web.json_response({"decks": get_deck_summaries()})
+async def api_decks(request: web.Request) -> web.Response:
+    catalog = DECKS if request.query.get("cards") == "1" else DECK_SUMMARIES
+    return web.json_response({"decks": catalog}, dumps=lambda data: json.dumps(data, ensure_ascii=False))
 
 
 async def api_server_info(request: web.Request) -> web.Response:
-    port = request.app["port"]
+    port = request.app[SERVER_PORT]
     lan_ip = get_lan_ip()
     return web.json_response({"lanUrl": f"http://{lan_ip}:{port}", "port": port})
 
@@ -786,13 +805,14 @@ async def cleanup_rooms_task(app: web.Application) -> None:
         pass
 
 
-async def start_background_tasks(app: web.Application) -> None:
-    app["cleanup_task"] = asyncio.create_task(cleanup_rooms_task(app))
-
-
-async def cleanup_background_tasks(app: web.Application) -> None:
-    app["cleanup_task"].cancel()
-    await app["cleanup_task"]
+async def background_tasks(app: web.Application):
+    tasks = [asyncio.create_task(cleanup_rooms_task(app)), asyncio.create_task(turn_clock())]
+    try:
+        yield
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 @web.middleware
@@ -806,9 +826,8 @@ async def no_cache_assets_middleware(request: web.Request, handler):
 
 def create_app(port: int = 3000) -> web.Application:
     app = web.Application(middlewares=[no_cache_assets_middleware])
-    app["port"] = port
-    app.on_startup.append(start_background_tasks)
-    app.on_cleanup.append(cleanup_background_tasks)
+    app[SERVER_PORT] = port
+    app.cleanup_ctx.append(background_tasks)
 
     app.router.add_get("/ws", handle_ws)
     app.router.add_get("/api/health", api_health)

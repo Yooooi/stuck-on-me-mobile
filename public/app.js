@@ -152,7 +152,12 @@
     ws: null,
     pingTimer: null,
     turnTickTimer: null,
-    turnRemainingLocal: 120,
+    turnRemainingLocal: 50,
+    countdownKey: null,
+    deadline: 0,
+    pendingBoard: [],
+    resyncBoard: false,
+    passSent: null,
     reconnectTimer: null,
     bannerTimer: null,
     playerId: sessionStorage.getItem('som_player_id') || generateId(),
@@ -176,6 +181,7 @@
   const $ = (id) => document.getElementById(id);
 
   function showScreen(name) {
+    if(name!=='lobby' && packOpen()) closePacks();
     ['home', 'lobby', 'game'].forEach((s) => {
       $(`screen-${s}`).classList.toggle('active', s === name);
     });
@@ -215,20 +221,39 @@
     document.querySelectorAll('.mute-btn').forEach((btn) => { btn.textContent = icon; });
   }
 
-  function startTurnCountdown(seconds) {
+  function startTurnCountdown(room) {
+    const key = room.code + '/' + room.turnId;
+    const deadline = Date.now() + (room.turnRemainingMs ?? room.turnRemaining * 1000);
+    if (state.countdownKey !== key) {
+      state.countdownKey = key;
+      state.deadline = deadline;
+      state.passSent = null;
+    } else {
+      // Late room snapshots must not restart or extend a running turn.
+      state.deadline = Math.min(state.deadline, deadline);
+    }
     clearInterval(state.turnTickTimer);
-    state.turnRemainingLocal = Math.max(0, Number(seconds) || 0);
-    renderTimerPill();
-    state.turnTickTimer = setInterval(() => {
-      if (!state.room || state.room.phase !== 'playing') {
-        clearInterval(state.turnTickTimer);
-        return;
+    tickCountdown();
+    state.turnTickTimer = setInterval(tickCountdown, 100);
+  }
+
+  function tickCountdown() {
+    const seconds = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
+    if (state.turnRemainingLocal !== seconds) {
+      state.turnRemainingLocal = seconds;
+      renderTimerPill();
+    }
+    if (!seconds) {
+      $('btn-next-turn').disabled = true;
+      if (state.room?.finalPlayerId) {
+        $('btn-toggle-guess').disabled = true;
+        $('btn-confirm-guess-ok').disabled = true;
       }
-      if (state.turnRemainingLocal > 0) {
-        state.turnRemainingLocal--;
-        renderTimerPill();
-      }
-    }, 1000);
+    }
+    if (state.pendingGuessCard && state.room?.finalPlayerId === state.playerId) {
+      $('confirm-guess-warn').textContent = '最后一轮只可提交一次，剩余 ' + seconds + ' 秒';
+    }
+    // The server advances the turn even when every browser is in the background.
   }
 
   function renderTimerPill() {
@@ -281,12 +306,14 @@
     });
 
     ws.addEventListener('message', (ev) => {
+      if (ws !== state.ws) return;
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
       handleServerMessage(msg);
     });
 
     ws.addEventListener('close', () => {
+      if (ws !== state.ws) return;
       clearTimeout(connectTimer);
       clearInterval(state.pingTimer);
       state.connecting = false;
@@ -331,6 +358,9 @@
         break;
 
       case 'joined':
+        state.resyncBoard = true;
+        state.passSent = null;
+        state.countdownKey = null;
         state.playerId = msg.playerId;
         state.roomCode = msg.roomCode;
         sessionStorage.setItem('som_player_id', state.playerId);
@@ -341,17 +371,33 @@
         Sound.pop();
         break;
 
-      case 'room_state':
-        state.room = msg.room;
+      case 'room_state': {
+        const old = state.room;
+        const room = msg.room;
+        if (old?.code === room.code && old.roundNumber === room.roundNumber && old.turnId > room.turnId) break;
+        const sameRound = old?.code === room.code && old.roundNumber === room.roundNumber;
+        if (!sameRound || room.phase !== 'playing') {
+          state.pendingBoard = [];
+        } else {
+          applyBoardSnapshot(room, room.boardSeq < old.boardSeq ? old : room);
+        }
+        state.room = room;
+        if (state.resyncBoard) {
+          state.resyncBoard = false;
+          for (const edit of state.pendingBoard) sendWS(edit);
+        }
         renderRoomState();
         break;
+      }
 
-      case 'board_sync':
-        if (state.room) {
-          state.room.myEliminatedIds = msg.myEliminatedIds || [];
+      case 'board_sync': {
+        const room = state.room;
+        if (room?.phase === 'playing' && msg.roundNumber === room.roundNumber && msg.boardSeq >= room.boardSeq) {
+          applyBoardSnapshot(room, msg);
           syncBoardVisuals();
         }
         break;
+      }
 
       case 'player_progress':
         if (state.room) {
@@ -375,8 +421,10 @@
         break;
 
       case 'turn_changed':
+        if (msg.turnId !== state.room?.turnId) break;
         Sound.turn();
         if (msg.playerId !== state.playerId) state.scene3d?.focusPlayer(msg.playerId);
+        else state.scene3d?.recenterCamera();
         break;
 
       case 'player_reaction':
@@ -396,13 +444,18 @@
         break;
 
       case 'guess_drumroll':
+        state.passSent = null;
+        $('btn-next-turn').disabled = true;
         Sound.drumroll();
-        setGuessMode(false);
+        if (msg.playerId === state.playerId) {
+          $('btn-toggle-guess').disabled = true;
+          setGuessMode(false);
+        }
         if (state.scene3d) state.scene3d.focusPlayer(msg.playerId);
         showResultBanner(
           'drumroll',
           `🥁 ${escapeHtml(msg.playerName)} 正在揭晓最终猜测！`,
-          `TA 锁定了【${msg.guessedCard.emoji} ${escapeHtml(msg.guessedCard.name)}】……到底对不对呢？`,
+          `TA 锁定了【${escapeHtml(msg.guessedCard.name)}】……到底对不对呢？`,
           2200
         );
         break;
@@ -414,17 +467,16 @@
   }
 
   function handleGuessResult(msg) {
-    setGuessMode(false);
+    if (msg.playerId === state.playerId) setGuessMode(false);
 
     if (msg.correct) {
       Sound.win();
       if (state.scene3d) state.scene3d.triggerVictoryConfetti();
-      const bonusStr = msg.quickBonus > 0 ? ` · +5 率先猜中, +${msg.quickBonus} 迅速推理` : ' · +5 率先猜中';
       showResultBanner(
         'win',
-        `🎉 ${escapeHtml(msg.playerName)} 猜中啦！ (+${msg.earnedPoints} pts)`,
-        `额头卡牌：${msg.actualCard.emoji} ${escapeHtml(msg.actualCard.name)}${bonusStr}`,
-        4600
+        `第 ${msg.guessRank} 个猜中 · ${escapeHtml(msg.playerName)} +${msg.earnedPoints} 分`,
+        `额头牌是【${escapeHtml(msg.actualCard.name)}】`,
+        2400
       );
       if (msg.partyLeveledUp) {
         const milestone = msg.partyLevel === 1 ? '🎊 派对 1/3：天花板彩带挂起来啦！' : msg.partyLevel === 2 ? '🪩 派对 2/3：3D 迪斯科球开启！' : '🎂 派对 3/3：庆祝蛋糕上桌，派对火力全开！';
@@ -437,11 +489,11 @@
     if (msg.exploded) {
       Sound.boom();
       if (state.scene3d) state.scene3d.triggerExplosion(msg.playerId, true);
-      const actualStr = msg.actualCard ? `${msg.actualCard.emoji} ${escapeHtml(msg.actualCard.name)}` : '神秘牌';
+      const actualStr = msg.actualCard ? `${escapeHtml(msg.actualCard.name)}` : '神秘牌';
       showResultBanner(
         'wrong',
-        `💥 ${escapeHtml(msg.playerName)} 猜错爆棉啦！`,
-        `实际额头牌：${actualStr} · 猜测：${msg.guessedCard.emoji} ${escapeHtml(msg.guessedCard.name)}`,
+        `💥 ${escapeHtml(msg.playerName)} 猜错出局 · 本局 0 分`,
+        `实际额头牌：${actualStr} · 猜测：${escapeHtml(msg.guessedCard.name)}`,
         4500
       );
     } else {
@@ -449,7 +501,7 @@
       if (state.scene3d) state.scene3d.triggerExplosion(msg.playerId, false);
       showResultBanner(
         'wrong',
-        `🎈 ${escapeHtml(msg.playerName)} 猜【${escapeHtml(msg.guessedCard.name)}】错啦！戳破 1 个气球`,
+        `🎈 ${escapeHtml(msg.playerName)} 猜【${escapeHtml(msg.guessedCard.name)}】错啦！本次 0 分，戳破 1 个气球`,
         `剩余气球生命：${'🎈'.repeat(msg.remainingLives)}（已帮你自动拍倒该卡）`,
         3600
       );
@@ -457,6 +509,35 @@
   }
 
   // ==================== 3D INTERACTION CALLBACKS ====================
+  function applyEdit(ids, edit) {
+    for (const id of edit.cardIds || [edit.cardId]) {
+      if (edit.eliminated) ids.add(id);
+      else ids.delete(id);
+    }
+  }
+
+  // Replay only the local taps that the server has not acknowledged yet.
+  function applyBoardSnapshot(room, snapshot) {
+    room.boardSeq = snapshot.boardSeq;
+    state.pendingBoard = state.pendingBoard.filter(edit => edit.boardSeq > snapshot.boardSeq);
+    const ids = new Set(snapshot.myEliminatedIds);
+    for (const edit of state.pendingBoard) applyEdit(ids, edit);
+    room.myEliminatedIds = [...ids];
+  }
+
+  function editBoard(change) {
+    const room = state.room;
+    const last = state.pendingBoard[state.pendingBoard.length - 1];
+    const edit = {...change, roundNumber: room.roundNumber, boardSeq: (last?.boardSeq ?? room.boardSeq) + 1};
+    const ids = new Set(room.myEliminatedIds);
+    applyEdit(ids, edit);
+    room.myEliminatedIds = [...ids];
+    state.pendingBoard.push(edit);
+    Sound.flip();
+    syncBoardVisuals();
+    if (state.ws?.readyState === WebSocket.OPEN && !state.resyncBoard) sendWS(edit);
+  }
+
   function on3DCardTap(cardId) {
     const room = state.room;
     if (!room || room.phase !== 'playing') return;
@@ -470,25 +551,15 @@
       }
       openConfirmGuess(card);
     } else {
-      Sound.flip();
-      const idx = room.myEliminatedIds.indexOf(cardId);
-      if (idx >= 0) room.myEliminatedIds.splice(idx, 1);
-      else room.myEliminatedIds.push(cardId);
-      syncBoardVisuals();
-      sendWS({ type: 'toggle_card', cardId });
+      editBoard({type:'toggle_card', cardId, eliminated:!room.myEliminatedIds.includes(cardId)});
     }
   }
 
-  // Commit the preview once per completed stroke, including its first card.
-  function on3DSwipeCards(cardIds, eliminated) {
+  function on3DSwipeCards(cardIds) {
     const room = state.room;
-    if (!room || room.phase !== 'playing' || state.guessMode) return;
-    const ids = new Set(room.myEliminatedIds);
-    cardIds.forEach(id => eliminated ? ids.add(id) : ids.delete(id));
-    room.myEliminatedIds = [...ids];
-    Sound.flip();
-    syncBoardVisuals();
-    sendWS({type:'batch_toggle_cards',cardIds,eliminated});
+    if (room?.phase !== 'playing' || state.guessMode) return;
+    const fresh = cardIds.filter(id => !room.myEliminatedIds.includes(id));
+    if (fresh.length) editBoard({type:'batch_toggle_cards', cardIds:fresh, eliminated:true});
   }
 
   function showCardArt(element, card) {
@@ -496,8 +567,8 @@
     patch.width = patch.height = 256;
     const ctx = patch.getContext('2d');
     ctx.translate(-32,-23);
-    if (window.drawAnimalPatch(ctx,card.id)) element.replaceChildren(patch);
-    else element.textContent = card.emoji;
+    window.CardArt.draw(ctx,card);
+    element.replaceChildren(patch);
   }
 
   function on3DPuppetTap(playerId) {
@@ -592,18 +663,158 @@
       state.scene3d?.setCameraMode('table');
       renderGameHUD(room);
       if (room.phase === 'playing') {
-        startTurnCountdown(room.turnRemaining);
+        startTurnCountdown(room);
         $('modal-finish').classList.add('hidden');
       } else if (room.phase === 'finished') {
         clearInterval(state.turnTickTimer);
+        state.pendingGuessCard = null;
+        for (const id of ['modal-confirm-guess','modal-inspect','modal-settings','modal-rules']) $(id).classList.add('hidden');
         setTimeout(() => {
-          if (state.room && state.room.phase === 'finished') {
+          if (state.room?.phase === 'finished' && state.room.roundNumber === room.roundNumber) {
+            $('result-banner').classList.add('hidden');
             renderFinishModal(state.room);
           }
         }, 1600);
       }
     }
   }
+
+  // A local draft prevents a half-finished combination from reaching other seats.
+  let draft = new Set(), many = false, previewIndex = 0, catalog = null;
+  const packHost = () => state.room?.hostId === state.playerId;
+  const packOpen = () => !$('modal-decks').classList.contains('hidden');
+  function cardCanvas(card, full=false) {
+    const art=document.createElement('canvas');
+    art.width=full ? 160 : 128;
+    art.height=full ? 200 : 128;
+    const ctx=art.getContext('2d');
+    ctx.scale(.5,.5);
+    if(full) window.CardArt.face(ctx,card);
+    else {
+      ctx.translate(-32,-23);
+      window.CardArt.draw(ctx,card);
+    }
+    art.setAttribute('aria-label',card.name);
+    return art;
+  }
+
+  function lobbyPacks(room) {
+    const chosen=room.decks.filter(d=>room.deckIds.includes(d.id));
+    $('pack-title').textContent=room.deckName;
+    $('pack-sub').textContent=chosen.length===1 ? chosen[0].count+' 张 · 每局随机抽 24 张'
+      : chosen.length===room.decks.length ? '全部 '+chosen.length+' 个主题 · 每局随机抽 24 张'
+      : chosen.map(d=>d.name).join('、');
+    $('pack-edit').textContent=packHost() ? '选卡包 ›' : '查看 ›';
+    $('pack-covers').replaceChildren(...chosen.slice(0,3).map(d=>cardCanvas(d.cover)));
+    if(packOpen() && $('modal-decks').dataset.selection!==room.hostId+'|'+room.deckIds.join()) openPacks();
+  }
+  function openPacks() {
+    const host=packHost();
+    $('modal-decks').dataset.selection=state.room.hostId+'|'+state.room.deckIds.join();
+    draft=new Set(state.room.deckIds);
+    many=draft.size>1;
+    $('pack-heading').textContent=host ? '选择卡包' : '本局卡包';
+    $('pack-modes').classList.toggle('hidden',!host);
+    $('apply-packs').textContent=host ? '确定' : '关闭';
+    $('deck-list').replaceChildren();
+    for(const deck of state.room.decks) {
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.dataset.deck=deck.id;
+      btn.className='deck-card';
+      btn.disabled=!host;
+      btn.append(cardCanvas(deck.cover),document.createTextNode(deck.name));
+      btn.onclick=()=>{
+        Sound.flip();
+        if(!many) draft=new Set([deck.id]);
+        else if(draft.has(deck.id)) draft.delete(deck.id);
+        else draft.add(deck.id);
+        syncPacks();
+      };
+      btn.setAttribute('aria-label',deck.name);
+      $('deck-list').append(btn);
+    }
+    $('modal-decks').classList.remove('hidden');
+    showPreview(false);
+    $('deck-list').scrollTop=0;
+    $('close-packs').focus();
+  }
+  function syncPacks(){
+    const decks=state.room.decks;
+    const all=draft.size===decks.length;
+    const count=decks.reduce((n,d)=>n+(draft.has(d.id)?d.count:0),0);
+    $('pool-count').textContent=count ? draft.size+' 包 · 从 '+count+' 张抽 24 张' : '请至少选一包';
+    $('show-cards').disabled=$('apply-packs').disabled=!count;
+    $('pick-one').setAttribute('aria-pressed',String(!many));
+    $('pick-many').setAttribute('aria-pressed',String(many&&!all));
+    $('pick-all').setAttribute('aria-pressed',String(all));
+    for(const el of $('deck-list').children){
+      el.setAttribute('aria-pressed',String(draft.has(el.dataset.deck)));
+    }
+  }
+  function showPreview(enabled){
+    $('pack-preview').classList.toggle('hidden',!enabled);
+    $('pack-modes').classList.toggle('hidden',enabled || !packHost());
+    $('deck-list').classList.toggle('hidden',enabled);
+    $('show-cards').textContent=enabled ? '返回卡包' : '查看卡牌';
+    if(enabled){previewIndex=0;renderPreview();}
+    syncPacks();
+  }
+  async function renderPreview(){
+    const list=$('preview-cards');
+    const choices=state.room.decks.filter(d=>draft.has(d.id));
+    const deck=choices[previewIndex];
+    $('preview-title').textContent=deck.name+' · '+(previewIndex+1)+' / '+choices.length;
+    for(const id of ['prev-pack','next-pack']) $(id).disabled=choices.length===1;
+    if(!catalog){
+      list.textContent='正在打开卡包…';
+      try {
+        const res=await fetch('/api/decks?cards=1');
+        if(!res.ok) throw Error();
+        catalog=(await res.json()).decks;
+      } catch {
+        list.textContent='卡牌加载失败，请返回后重试';
+        return;
+      }
+    }
+    if(!packOpen() || choices[previewIndex]!==deck || !draft.has(deck.id))return;
+    list.replaceChildren(...catalog.find(d=>d.id===deck.id).cards.map(c=>cardCanvas(c,true)));
+    list.scrollTop=0;
+  }
+  function closePacks(){
+    $('modal-decks').classList.add('hidden');
+    $('preview-cards').replaceChildren();
+  }
+  function bindPacks(){
+    $('open-packs').onclick=openPacks;
+    $('close-packs').onclick=closePacks;
+    $('modal-decks').onclick=e=>{ if(e.target===$('modal-decks')) closePacks(); };
+    $('pick-one').onclick=()=>{
+      many=false;
+      draft=new Set([draft.values().next().value || state.room.deckIds[0]]);
+      syncPacks();
+    };
+    $('pick-many').onclick=()=>{
+      if(draft.size===state.room.decks.length)draft.clear();
+      many=true; syncPacks();
+    };
+    $('pick-all').onclick=()=>{
+      draft=new Set(state.room.decks.map(d=>d.id));
+      many=true; syncPacks();
+    };
+    $('apply-packs').onclick=()=>{
+      if(packHost() && draft.size) sendWS({type:'update_settings',deckIds:[...draft]});
+      closePacks();
+    };
+    $('show-cards').onclick=()=>showPreview($('pack-preview').classList.contains('hidden'));
+    for(const [id,delta] of [['prev-pack',-1],['next-pack',1]]){
+      $(id).onclick=()=>{
+        previewIndex=(previewIndex+delta+draft.size)%draft.size;
+        renderPreview();
+      };
+    }
+  }
+
 
   function renderLobby(room) {
     const isHost = room.hostId === state.playerId;
@@ -619,28 +830,7 @@
       btn.disabled = !isHost;
     });
 
-    $('deck-list').innerHTML = room.decks
-      .map(
-        (d) => `
-        <button type="button" class="deck-card ${d.id === room.deckId ? 'selected' : ''}" data-deck="${d.id}" ${isHost ? '' : 'disabled'}>
-          <div class="deck-head">
-            <span class="deck-icon">${d.icon}</span>
-            <span class="deck-title">${escapeHtml(d.name)}</span>
-          </div>
-          <div class="deck-desc">${escapeHtml(d.description)}</div>
-        </button>
-      `
-      )
-      .join('');
-
-    if (isHost) {
-      $('deck-list').querySelectorAll('.deck-card').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          Sound.flip();
-          sendWS({ type: 'update_settings', deckId: btn.dataset.deck });
-        });
-      });
-    }
+    lobbyPacks(room);
 
     $('host-start-controls').classList.toggle('hidden', !isHost);
     $('guest-wait-banner').classList.toggle('hidden', isHost);
@@ -670,21 +860,31 @@
     $('party-bar-fill').style.width = `${(partyLv / 3) * 100}%`;
 
     const bBadge = $('my-balloons-badge');
-    if (room.livesMode === 3 && me && !me.exploded) {
+    if (room.livesMode === 3 && me && !me.exploded && !me.solved && !room.finalPlayerId) {
       bBadge.textContent = '🎈'.repeat(Math.max(0, me.lives));
       bBadge.classList.remove('hidden');
     } else {
       bBadge.classList.add('hidden');
     }
 
-    // Top-Center Turn Header + Sub-instruction
+    const last = !!room.finalPlayerId && room.phase === 'playing';
+    const speaker = currentTurnPlayer?.name || '玩家';
     $('turn-title').textContent = room.phase === 'finished' ? '本局结束'
-      : isMyTurn ? '轮到你提问' : (currentTurnPlayer?.name || '玩家') + ' 正在提问';
-    const canPass = room.phase === 'playing' && !room.isPractice && (isMyTurn || isHost);
-    $('btn-next-turn').classList.toggle('hidden', !canPass);
+      : last ? (isMyTurn ? '最后一轮 · 请作答' : '最后一轮 · ' + speaker)
+      : isMyTurn ? '轮到你提问' : speaker + ' 正在提问';
+    if (last) $('turn-header-box').style.opacity = '1';
+    const canPass = room.phase === 'playing' && !room.guessingPlayerId && (isMyTurn || (isHost && !last));
+    const pass = $('btn-next-turn');
+    pass.disabled = !canPass || state.passSent === room.turnId;
+    pass.textContent = last && isMyTurn ? '放弃' : '跳过';
+    pass.setAttribute('aria-label',pass.textContent);
+    pass.title = last ? (isMyTurn ? '放弃最后一轮，本局得 0 分' : '最后一轮只能由本人作答')
+      : canPass ? '跳过本回合，交给下一位' : '由提问者或房主跳过';
     $('seat-controls').classList.toggle('hidden', room.players.length < 3);
-    const canGuess = room.phase === 'playing' && me && !me.exploded && !room.guessingPlayerId;
+    const canGuess = room.phase === 'playing' && me && !me.exploded && !me.solved &&
+      (!last || isMyTurn) && room.guessingPlayerId !== state.playerId;
     $('btn-toggle-guess').disabled = !canGuess;
+    $('btn-confirm-guess-ok').disabled = !canGuess;
     if (!canGuess) setGuessMode(false);
     $('btn-music-game').textContent = Sound.isBgmPlaying() ? '关闭音乐' : '播放音乐';
     syncBoardVisuals();
@@ -694,7 +894,6 @@
     const room = state.room;
     if (!room) return;
     const eliminated = room.myEliminatedIds || [];
-    $('btn-reset-board').disabled = !eliminated.length || room.phase !== 'playing';
     state.scene3d?.updateCardRackStates(eliminated);
   }
 
@@ -704,7 +903,9 @@
     state.pendingGuessCard = card;
     showCardArt($('confirm-guess-emoji'),card);
     $('confirm-guess-name').textContent = card.name;
-    if (me && me.lives > 1) {
+    if (room.finalPlayerId === state.playerId) {
+      tickCountdown();
+    } else if (me && me.lives > 1) {
       $('confirm-guess-warn').textContent = `🎈 你还剩 ${me.lives} 个气球，猜错会戳破 1 个气球！`;
     } else {
       $('confirm-guess-warn').textContent = '⚠️ 猜错你的 3D 小人就会原地膨胀爆成漫天白棉！';
@@ -716,33 +917,28 @@
     const isHost = room.hostId === state.playerId;
     const winner = room.players.find((p) => p.id === room.winnerId);
 
-    if (room.finishReason === 'guessed' && winner) {
-      $('finish-icon').textContent = '👑';
-      $('finish-title').textContent = `${winner.name} 赢得本局皇冠！`;
-      $('finish-subtitle').textContent = `精准猜出了额头上的【${winner.card ? winner.card.name : ''}】！当前派对热度 ${room.partyLevel}/3`;
-    } else if (room.finishReason === 'last_standing' && winner) {
-      $('finish-icon').textContent = '👑';
-      $('finish-title').textContent = `${winner.name} 笑到最后！`;
-      $('finish-subtitle').textContent = '其他小人全都爆棉出局，唯一幸存者获得 +3 pts！';
-    } else {
-      $('finish-icon').textContent = '🐱👑';
-      $('finish-title').textContent = 'Mochi 小猫夺走了皇冠！';
-      $('finish-subtitle').textContent = '本局无人猜中，睡在沙发上的 Mochi 顺理成章戴上了本局皇冠！';
-    }
+    const last = room.players.find(p=>p.id===room.finalPlayerId);
+    const ranked = room.players.filter(p=>p.card).sort((a,b)=>
+      Number(a.isBot)-Number(b.isBot) || (a.guessRank ?? Infinity)-(b.guessRank ?? Infinity));
+    const correct = ranked.filter(p=>p.solved).length;
+    $('finish-icon').textContent = winner ? '👑' : '⏳';
+    $('finish-title').textContent = winner ? `${winner.name} 最先猜中！` : '本局无人猜中';
+    $('finish-subtitle').textContent = last?.failure==='timeout'
+      ? `${last.name} 最后一轮超时未提交，本局 0 分。`
+      : last?.failure==='passed' ? `${last.name} 放弃最后一轮，本局 0 分。`
+      : !winner ? '本局所有玩家均得 0 分。'
+      : correct === 1 ? `${winner.name} 猜中【${winner.card.name}】，获得 7 分。`
+      : `本局共有 ${correct} 人猜中，按猜中顺序计分。`;
 
-    $('finish-reveal-list').innerHTML = room.players
-      .map((p) => {
-        const cardText = p.card ? `${p.card.emoji} ${escapeHtml(p.card.name)}` : '未参与';
-        const tag = p.id === room.winnerId ? ' 👑' : p.exploded ? ' 💥' : '';
-        const pts = p.isBot ? '' : ` · ${p.points || 0} pts`;
-        return `
-          <div class="reveal-item">
-            <span class="reveal-player">${escapeHtml(p.name)}${tag}<small style="color:#8a6240">${pts}</small></span>
-            <span class="reveal-card-pill">${cardText}</span>
-          </div>
-        `;
-      })
-      .join('');
+    const failure = {wrong:'猜错', timeout:'超时', passed:'放弃'};
+    $('finish-reveal-list').innerHTML = ranked.map(p=>{
+      const result = p.isBot ? '陪练' : p.guessRank ? '第'+p.guessRank+'名' : failure[p.failure] || '未猜中';
+      const score = p.isBot ? '' : `<span class="round-points">${p.roundPoints} 分<small>累计 ${p.points}</small></span>`;
+      return `<div class="reveal-item${p.guessRank===1?' first':''}">
+        <span class="reveal-player">${escapeHtml(p.name)}<small>${result}</small></span>
+        <span class="reveal-card-pill">${escapeHtml(p.card.name)}</span>${score}
+      </div>`;
+    }).join('');
 
     $('finish-host-actions').classList.toggle('hidden', !isHost);
     $('finish-guest-wait').classList.toggle('hidden', isHost);
@@ -871,7 +1067,18 @@
     $('btn-music-game').addEventListener('click', toggleRecordPlayerMusic);
     $('btn-settings').addEventListener('click', () => $('modal-settings').classList.remove('hidden'));
     $('btn-close-settings').addEventListener('click', () => $('modal-settings').classList.add('hidden'));
-    $('btn-next-turn').addEventListener('click', () => sendWS({type:'next_turn'}));
+    let lastPass = -Infinity;
+    $('btn-next-turn').addEventListener('click', () => {
+      const room = state.room;
+      if (room?.phase !== 'playing' || state.passSent === room.turnId || performance.now() - lastPass < 550) return;
+      if (state.ws?.readyState !== WebSocket.OPEN) return showToast('正在重连，请稍后跳过');
+      if (room.finalPlayerId && !window.confirm('放弃最后一次作答机会？本局将得 0 分。')) return;
+      lastPass = performance.now();
+      state.passSent = room.turnId;
+      $('btn-next-turn').disabled = true;
+      setGuessMode(false);
+      sendWS({type:'next_turn', turnId:room.turnId});
+    });
     $('btn-toggle-guess').addEventListener('click', () => {
       const room = state.room;
       if (!room || room.phase !== 'playing') return;
@@ -891,15 +1098,6 @@
       });
     }
 
-    $('btn-reset-board').addEventListener('click', () => {
-      if (!state.room) return;
-      Sound.flip();
-      setGuessMode(false);
-      state.room.myEliminatedIds = [];
-      syncBoardVisuals();
-      sendWS({ type: 'reset_board' });
-    });
-
     $('btn-back-lobby-game').addEventListener('click', () => sendWS({ type: 'back_to_lobby' }));
 
     $('btn-confirm-guess-cancel').addEventListener('click', () => {
@@ -911,7 +1109,9 @@
       const card = state.pendingGuessCard;
       state.pendingGuessCard = null;
       $('modal-confirm-guess').classList.add('hidden');
-      if (card) sendWS({ type: 'make_guess', cardId: card.id });
+      if (card && state.room?.phase === 'playing') {
+        sendWS({type:'make_guess', cardId:card.id, roundNumber:state.room.roundNumber});
+      }
     });
 
     $('btn-play-again').addEventListener('click', () => {
@@ -948,6 +1148,7 @@
     });
 
     window.addEventListener('keydown', e => {
+      if (packOpen() && e.key==='Escape') { closePacks(); return; }
       if (state.room?.phase !== 'playing' || e.repeat) return;
       const modal = document.querySelector('.modal-backdrop:not(.hidden)');
       if (modal) {
@@ -955,12 +1156,13 @@
         return;
       }
       if (e.key === 'Escape') setGuessMode(false);
-      if (e.key.toLowerCase() === 'n' && !$('btn-next-turn').classList.contains('hidden')) $('btn-next-turn').click();
+      if (e.key.toLowerCase() === 'n' && !state.room.finalPlayerId) $('btn-next-turn').click();
       if (e.key === 'Home') state.scene3d?.recenterCamera();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && state.roomCode && !state.manualLeave) {
+        if (state.room?.phase === 'playing') tickCountdown();
         if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
           connectAndSend({
             type: 'join_room',
@@ -992,6 +1194,7 @@
     renderHomeAvatars();
     syncMuteButtons();
     bindEvents();
+    bindPacks();
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});

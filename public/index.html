@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="stylesheet" href="/style.css?v=10" />
+  <link rel="stylesheet" href="/style.css?v=15" />
 </head>
 <body>
   <!-- Full-Screen 3D WebGL Cottage Scene -->
@@ -110,6 +110,11 @@
           </div>
         </div>
 
+        <button type="button" id="open-packs">
+          <span id="pack-covers" aria-hidden="true"></span>
+          <span class="pack-text"><strong id="pack-title"></strong><span id="pack-sub"></span></span>
+          <span id="pack-edit"></span>
+        </button>
         <div class="drawer-block">
           <div class="section-head">
             <h2>🎈 生命模式</h2>
@@ -127,13 +132,6 @@
           </div>
         </div>
 
-        <div class="drawer-block">
-          <div class="section-head">
-            <h2>🃏 选择主题卡包</h2>
-            <span class="section-sub">胡桃木 24 格牌板</span>
-          </div>
-          <div id="deck-list" class="deck-grid"></div>
-        </div>
       </div>
 
       <div class="sticky-bottom-bar" id="lobby-bottom-bar">
@@ -158,16 +156,13 @@
     <header class="table-heading" id="turn-header-box">
       <div class="turn-line">
         <strong id="turn-title" aria-live="polite"></strong>
-        <button class="interactive hidden" id="btn-next-turn" title="结束提问，交给下一位" aria-label="下一位提问">
-          <svg viewBox="0 0 24 24"><path d="M5 12h13m-6-6 6 6-6 6m9-13v14"/></svg>
-        </button>
       </div>
       <div id="guess-mode-banner" class="paper-tag hidden">点一张牌猜词，再按问号取消</div>
     </header>
     <aside class="table-menu">
       <span class="paper-tag clock-face" aria-label="回合倒计时">
         <svg viewBox="0 0 24 24"><path d="M5 2h14M5 22h14M7 2v4c0 3 3 4 5 6s5 3 5 6v4M17 2v4c0 3-3 4-5 6s-5 3-5 6v4M8 6h8M8 19h8"/></svg>
-        <span id="turn-timer-pill">120</span>
+        <span id="turn-timer-pill">50</span>
       </span>
       <button id="btn-rules-game" class="paper-tag interactive" title="玩法" aria-label="玩法">
         <svg viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h12v20H7a2 2 0 0 1-2-2zm0 16a2 2 0 0 1 2-2h12M10 8a2.4 2.4 0 1 1 3.9 2c-1.1.8-1.5 1.2-1.5 2m0 2.7v.1"/></svg>
@@ -191,8 +186,8 @@
       </div>
     </div>
     <footer class="rack-controls">
-      <button class="rack-action interactive" id="btn-reset-board" title="全部翻回" aria-label="全部翻回">
-        <svg viewBox="0 0 32 32"><path d="M6 17a10 10 0 0 1 19-4m-6-1 6 3 3-6M11 24h10"/></svg>
+      <button class="rack-action interactive" id="btn-next-turn" title="跳过本回合，交给下一位" aria-label="跳过">
+        跳过
       </button>
       <button class="rack-action interactive" id="btn-toggle-guess" title="猜词" aria-label="猜词" aria-pressed="false">
         <svg viewBox="0 0 32 32"><rect x="7" y="3" width="18" height="26" rx="3"/><path d="M12 12a4 4 0 1 1 6.7 3c-1.8 1.4-2.7 2-2.7 4m0 4v.15"/></svg>
@@ -202,6 +197,36 @@
       <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
     </button>
   </main>
+
+  <div id="modal-decks" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pack-heading">
+    <section class="parchment-panel modal-card pack-book">
+      <header class="pack-header">
+        <h3 id="pack-heading">选择卡包</h3>
+        <button id="close-packs" aria-label="关闭卡包">×</button>
+      </header>
+      <div id="pack-modes">
+        <button id="pick-one">单选</button>
+        <button id="pick-many">自由混搭</button>
+        <button id="pick-all">全主题混合</button>
+      </div>
+      <div id="deck-list" class="deck-grid"></div>
+      <div id="pack-preview" class="hidden">
+        <div class="preview-heading">
+          <button id="prev-pack" aria-label="上一包">‹</button>
+          <strong id="preview-title"></strong>
+          <button id="next-pack" aria-label="下一包">›</button>
+        </div>
+        <div id="preview-cards"></div>
+      </div>
+      <div class="pack-actions">
+        <div>
+          <strong id="pool-count" aria-live="polite"></strong>
+          <button id="show-cards">查看卡牌</button>
+        </div>
+        <button class="btn btn-primary" id="apply-packs">确定</button>
+      </div>
+    </section>
+  </div>
 
   <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="房间设置">
     <div class="parchment-panel modal-card table-settings">
@@ -242,7 +267,7 @@
       <p id="finish-subtitle" class="modal-desc"></p>
 
       <div class="reveal-box">
-        <div class="reveal-title">🃏 全员额头卡牌 & 积分榜</div>
+        <div class="reveal-title">本局排名 · 额头牌 · 得分</div>
         <div id="finish-reveal-list" class="reveal-list"></div>
       </div>
 
@@ -273,11 +298,13 @@
       <h3>📖《Stuck On Me 3D》玩法与操作</h3>
       <ol class="rules-list">
         <li>你看不到自己的牌。点其他玩家可以看清他们的牌，左右箭头可以换人查看。</li>
-        <li>轮到你时，问一个能用「是」或「不是」回答的问题。问完点标题旁的箭头交给下一位。</li>
-        <li>轻点面前的牌排除或恢复。按住划过多张牌可以一起翻，底部回转箭头能全部翻回。</li>
+        <li>轮到你时，问一个能用「是」或「不是」回答的问题。每人 50 秒，时间到自动换人。提问者或房主也可以点下方「跳过」。</li>
+        <li>点击或滑动排除卡牌，换人后仍然保留。想恢复哪张牌，单独点一下那张牌。</li>
         <li>点下方的问号，再选一张牌确认猜词。再次点问号取消猜词。</li>
-        <li>猜中得 5 分，3 问内猜中再得 2 分。猜错会损失一条命。</li>
+        <li>按猜中顺序计分。第一个得 7 分，第二个得 5 分，第三个起每人得 4 分。猜错得 0 分，三气球模式下扣一个气球。</li>
+        <li>多人局只剩一人未出局、未猜中时，最后一轮限时 50 秒，只能提交一次。猜错、放弃或超时未提交均得 0 分。</li>
       </ol>
+      <a class="pack-credit" href="/vendor/OpenMoji.txt" target="_blank" rel="noopener">卡牌插画改编自 OpenMoji · CC BY-SA 4.0</a>
       <button id="btn-close-rules" class="btn btn-primary">明白啦！</button>
     </div>
   </div>
@@ -296,9 +323,10 @@
   </div>
 
   <script src="/vendor/three.min.js"></script>
-  <script src="/card-art.js?v=11"></script>
-  <script src="/puppets.js?v=11"></script>
-  <script src="/scene3d.js?v=11"></script>
-  <script src="/app.js?v=11"></script>
+  <script src="/vendor/card-shapes.js?v=13"></script>
+  <script src="/card-art.js?v=13"></script>
+  <script src="/puppets.js?v=13"></script>
+  <script src="/scene3d.js?v=16"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>
