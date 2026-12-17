@@ -1,25 +1,9 @@
-/**
- * Stuck On Me 3D — Faithful Three.js Recreation
- * Olive-green country cottage, sunlit hills window, fireplace, Mochi the sleeping cat,
- * octagonal walnut round table, red-and-white rotating turn arrow & popcorn bowl,
- * 8 official Muppet-jaw felt puppets with taped forehead cards & 3-balloon lives,
- * walnut stepped 24-card board with brass hinge rods & drag-swipe knock-down,
- * Party Meter room upgrades (streamers, disco ball, cake) & red-lit cotton burst!
- */
+// Mobile party scene
 window.StuckOnMe3D = (() => {
   'use strict';
+  THREE.ColorManagement.legacyMode = false;
 
-  // Official 8 Stuck On Me puppet presets (exact palette from game)
-  const AVATAR_SPECS = {
-    gumdrop:  { name: '软糖 Gumdrop',  skin: 0xab8cd7, top: 0xdaab37, hair: 0x4b2e5e, style: 'bun' },
-    button:   { name: '纽扣 Button',   skin: 0xf0e3cd, top: 0x3b8d8b, hair: 0x5c3a24, style: 'bob' },
-    pretzel:  { name: '椒盐 Pretzel',  skin: 0xdab68b, top: 0x278d8b, hair: 0xc94d38, style: 'beanie' },
-    pine:     { name: '小松 Pine',     skin: 0xf3c49d, top: 0xc63d2b, hair: 0x4d331f, style: 'curls' },
-    tomato:   { name: '小番茄 Tomato', skin: 0xe23f22, top: 0x4e6b8b, hair: 0x459236, style: 'tomato' },
-    chestnut: { name: '板栗 Chestnut', skin: 0x7b482f, top: 0xeae0cb, hair: 0x2a1810, style: 'glasses' },
-    hazel:    { name: '榛子 Hazel',    skin: 0xe49c9c, top: 0xe3ab38, hair: 0x6e3b28, style: 'pigtails' },
-    caramel:  { name: '焦糖 Caramel',  skin: 0xcb8b49, top: 0x7f9e6a, hair: 0x3f2414, style: 'tuft' }
-  };
+  const AVATAR_SPECS = window.RoundCast.specs;
 
   // ==================== PROCEDURAL TEXTURES ====================
   function createWoodTexture(baseHex = '#52301b', grainHex = '#331a0c', planks = true) {
@@ -64,11 +48,11 @@ window.StuckOnMe3D = (() => {
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#5e6a47';
+    ctx.fillStyle = '#305451';
     ctx.fillRect(0, 0, 256, 256);
 
     // Subtle dark-olive vertical stripes
-    ctx.fillStyle = 'rgba(46, 56, 32, 0.35)';
+    ctx.fillStyle = 'rgba(25, 58, 55, 0.35)';
     for (let x = 0; x < 256; x += 32) {
       ctx.fillRect(x, 0, 12, 256);
     }
@@ -85,6 +69,26 @@ window.StuckOnMe3D = (() => {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(12, 3);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createHearthTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 384;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#a38980';
+    ctx.fillRect(0,0,384,384);
+    for (let y=0; y<8; y++) {
+      for (let x=-1; x<4; x++) {
+        drawRoundedRect(ctx,x*96+(y%2)*48+2,y*48+2,92,44,5);
+        ctx.fillStyle = ['#f1b094','#dda297','#e9c0a5','#ffcda6'][(x+1+y*3)%4];
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2,1.5);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -112,12 +116,12 @@ window.StuckOnMe3D = (() => {
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 3);
+    tex.repeat.set(2.2, 1.2);
     return tex;
   }
 
   function createDaylightWindowTexture() {
-    // Official Stuck On Me sunlit rolling green hills & warm golden sky!
+    // sunlit rolling green hills & warm golden sky!
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
@@ -214,7 +218,7 @@ window.StuckOnMe3D = (() => {
     c.height = 512;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 512, 512);
-    ctx.fillStyle = '#f7eed9';
+    ctx.fillStyle = '#e8be8f';
     ctx.beginPath();
     ctx.arc(256, 256, 224, 0, Math.PI * 2);
     ctx.fill();
@@ -233,6 +237,16 @@ window.StuckOnMe3D = (() => {
     ctx.arc(256, 256, 195, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.globalCompositeOperation='destination-out';
+    for(let n=0;n<28;n++){
+      ctx.beginPath();
+      ctx.ellipse(256,36,6,12,0,0,Math.PI*2);
+      ctx.ellipse(256,90,5,9,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.translate(256,256);
+      ctx.rotate(Math.PI/14);
+      ctx.translate(-256,-256);
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
@@ -272,11 +286,11 @@ window.StuckOnMe3D = (() => {
     const ctx = c.getContext('2d');
 
     if (isBack) {
-      // Official Stuck On Me kraft-tan card back stamped with dark '?'
+      // Card back visible when the hinge is folded
       ctx.fillStyle = '#9c7853';
       ctx.fillRect(0, 0, 320, 400);
       drawRoundedRect(ctx, 12, 12, 296, 376, 22);
-      ctx.fillStyle = '#c49d71';
+      ctx.fillStyle = '#b88b67';
       ctx.fill();
       drawRoundedRect(ctx, 22, 22, 276, 356, 16);
       ctx.strokeStyle = 'rgba(72, 44, 22, 0.45)';
@@ -289,12 +303,12 @@ window.StuckOnMe3D = (() => {
       ctx.font = '900 156px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('?', 160, 178);
+      ctx.fillText('?', 160, 195);
 
       if (card) {
-        ctx.fillStyle = 'rgba(54, 32, 15, 0.78)';
-        ctx.font = '800 32px "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.fillText(card.name, 160, 328);
+        ctx.fillStyle = '#341e18';
+        ctx.font = '900 65px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(card.name, 160, 297, 270);
       }
     } else if (isMystery) {
       ctx.fillStyle = '#d4a66a';
@@ -319,7 +333,7 @@ window.StuckOnMe3D = (() => {
       ctx.font = '900 36px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillText('猜猜我是谁', 160, 330);
     } else {
-      // Official Stuck On Me storybook-illustration card style: crisp cream border, pale square art frame, bold dark label
+      // storybook-illustration card style: crisp cream border, pale square art frame, bold dark label
       ctx.fillStyle = isGold ? '#f7b92c' : '#d2b48c';
       ctx.fillRect(0, 0, 320, 400);
 
@@ -329,24 +343,32 @@ window.StuckOnMe3D = (() => {
 
       // Pale illustration square frame
       drawRoundedRect(ctx, 28, 28, 264, 240, 16);
-      ctx.fillStyle = isGold ? '#ffefc0' : '#efe7d5';
+      const seed = Array.from(card.id).reduce((sum,ch) => sum + ch.charCodeAt(0),0);
+      ctx.fillStyle = isGold ? '#ffe087' : ['#b7dfd5','#ffd6b0','#e5d8f4','#c3ddf1','#fad1ca'][seed%5];
       ctx.fill();
       ctx.strokeStyle = isGold ? '#e09112' : '#cbb99d';
       ctx.lineWidth = isGold ? 6 : 3;
       ctx.stroke();
 
-      // Vibrant Emoji / Illustration centered in square
-      ctx.font = '136px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.strokeStyle = '#fff9eb';
+      ctx.setLineDash([10,8]);
+      drawRoundedRect(ctx,37,37,246,222,16);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(card.emoji || '🃏', 160, 152);
+      if (!window.drawAnimalPatch(ctx, card.id)) {
+        ctx.font = '164px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+        ctx.fillText(card.emoji || '🃏', 160, 156, 228);
+      }
 
       // Bold dark storybook label beneath
       const name = card.name || '';
-      const fontSize = name.length <= 3 ? (isForehead ? 62 : 58) : name.length === 4 ? 48 : 38;
+      const fontSize = name.length <= 3 ? (isForehead ? 78 : 73) : name.length === 4 ? 63 : 53;
       ctx.fillStyle = '#23160d';
       ctx.font = `900 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-      ctx.fillText(name, 160, 332);
+      ctx.fillText(name, 160, 332, 276);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -375,7 +397,7 @@ window.StuckOnMe3D = (() => {
       // Scene & Renderer
       this.scene = new THREE.Scene();
       this.scene.background = new THREE.Color(0x2e2318);
-      this.scene.fog = new THREE.FogExp2(0x302418, 0.028);
+      this.scene.fog = new THREE.FogExp2(0x522f37, 0.04);
 
       this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
       this.renderer = new THREE.WebGLRenderer({
@@ -389,10 +411,12 @@ window.StuckOnMe3D = (() => {
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 0.91;
 
       // Camera control state
-      this.cameraMode = 'home'; // home | lobby | table | board | self
+      this.lens = new THREE.Vector3(0,0,1);
+      this.lensTarget = this.lens.clone();
+      this.cameraMode = 'home';
       this.cameraPosTarget = new THREE.Vector3(0, 3.2, 3.4);
       this.cameraLookTarget = new THREE.Vector3(0, 2.1, -2.0);
       this.currentLook = new THREE.Vector3(0, 2.1, -2.0);
@@ -406,30 +430,37 @@ window.StuckOnMe3D = (() => {
 
       // Pointer / Drag / Swipe-Knock detection
       this.raycaster = new THREE.Raycaster();
-      this.pointerDown = false;
-      this.pointerMoved = false;
-      this.pointerStart = { x: 0, y: 0 };
-      this.lastPointer = { x: 0, y: 0 };
-      this.lastTapTime = 0;
-      this.isSwipingBoard = false;
-      this.swipeTargetElim = true;
-      this.swipedCardIds = new Set();
+      this.pointers = new Map();
+      this.gesture = null;
+      this.lastTap = null;
 
       // Registries
       this.puppetsGroup = new THREE.Group();
       this.scene.add(this.puppetsGroup);
       this.puppetEntries = new Map();
       this.homePuppetEntry = null;
-      this.selfPuppetEntry = null;
-
+      this.rackScene = new THREE.Scene();
+      const shade=document.createElement('canvas');
+      shade.width=shade.height=128;
+      const ctx=shade.getContext('2d');
+      const falloff=ctx.createRadialGradient(64,64,0,64,64,64);
+      falloff.addColorStop(0,'#140405e0');
+      falloff.addColorStop(.64,'#190605a3');
+      falloff.addColorStop(1,'#18040300');
+      ctx.fillStyle=falloff;
+      ctx.fillRect(0,0,128,128);
+      this.contactTexture=new THREE.CanvasTexture(shade);
+      this.rackCamera = new THREE.PerspectiveCamera(40,1,.1,65);
       this.rackGroup = new THREE.Group();
-      this.scene.add(this.rackGroup);
+      const key = new THREE.DirectionalLight(0xffdaa4,1.62);
+      key.position.set(-2,6,3);
+      this.rackScene.add(this.rackGroup,key,new THREE.HemisphereLight(0xffe7c9,0xc78d73,.68));
+
       this.cardTiles = [];
       this.currentBoardCardsKey = '';
       this.lastBoardCards = [];
       this.lastEliminatedIds = [];
       this.guessMode = false;
-      this.onlyShowAlive = false;
 
       // Particles & Party Props
       this.fxParticles = [];
@@ -451,7 +482,14 @@ window.StuckOnMe3D = (() => {
       this.buildPartyDecorations();
       this.buildHomePreviewPuppet('gumdrop');
       this.bindInput();
+      this.frameObserver = new ResizeObserver(() => this.updateCameraTargets());
+      document.querySelectorAll('.stage-spacer-home,.lobby-3d-viewport,.game-3d-spacer').forEach(
+        stage => this.frameObserver.observe(stage)
+      );
       this.handleResize();
+      this.lens.copy(this.lensTarget);
+      this.camera.position.copy(this.cameraPosTarget);
+      this.currentLook.copy(this.cameraLookTarget);
 
       window.addEventListener('resize', () => this.handleResize());
       this.animate();
@@ -460,25 +498,31 @@ window.StuckOnMe3D = (() => {
     // ==================== LIGHTING RIG (GOLDEN DAYLIGHT + DRAMATIC RED BURST) ====================
     buildLights() {
       // Warm cozy golden-hour ambient
-      this.hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x5c3c24, 0.88);
+      this.hemiLight = new THREE.HemisphereLight(0xfff4ed, 0xb18590, 0.72);
       this.scene.add(this.hemiLight);
 
       // Warm pendant lamp above table
       this.lampLight = new THREE.PointLight(0xffcf87, 1.45, 22, 1.3);
       this.lampLight.position.set(0, 4.4, 0);
-      this.lampLight.castShadow = true;
-      this.lampLight.shadow.mapSize.set(1024, 1024);
-      this.lampLight.shadow.bias = -0.0008;
+      // A single directional shadow pass instead of six point-light faces.
       this.scene.add(this.lampLight);
 
       // Golden-hour sunlight streaming in from the left cottage window!
       this.sunLight = new THREE.DirectionalLight(0xffe4b3, 0.78);
-      this.sunLight.position.set(-6.5, 4.6, 1.5);
+      this.sunLight.position.set(-4.2, 7.5, 3.6);
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(1024, 1024);
+      Object.assign(this.sunLight.shadow.camera, { left:-4, right:4, top:4, bottom:-4, near:0.5, far:17 });
+      this.sunLight.shadow.normalBias = 0.015;
+      this.sunLight.shadow.bias = -0.0003;
+      this.sunLight.target.position.set(0,1.4,0);
+      this.scene.add(this.sunLight.target);
       this.scene.add(this.sunLight);
 
       // Soft front fill so your walnut card rack is always super legible
-      const frontFill = new THREE.DirectionalLight(0xfff2dc, 0.48);
+      const frontFill = new THREE.DirectionalLight(0xdfeaff, 0.36);
       frontFill.position.set(0.6, 4.2, 4.8);
+      this.frontFill=frontFill;
       this.scene.add(frontFill);
 
       // Dynamic spotlight tracking active speaker (turns crimson red on wrong guess!)
@@ -493,7 +537,7 @@ window.StuckOnMe3D = (() => {
       this.scene.add(this.redBurstLight);
     }
 
-    // ==================== FAITHFUL COUNTRY COTTAGE ENVIRONMENT ====================
+    // ==================== COUNTRY COTTAGE ENVIRONMENT ====================
     buildCottage() {
       const env = new THREE.Group();
       this.scene.add(env);
@@ -545,10 +589,10 @@ window.StuckOnMe3D = (() => {
         env.add(rafter);
       });
 
-      // 3. CENTER-BACK STONE/PLASTER FIREPLACE CHIMNEY (-Z wall, exact Stuck On Me landmark!)
+      // 3. CENTER-BACK STONE/PLASTER FIREPLACE CHIMNEY (-Z wall)
       const fpGroup = new THREE.Group();
       fpGroup.position.set(0, 0, -7.25);
-      const plasterMat = new THREE.MeshStandardMaterial({ color: 0xe6dac2, roughness: 0.9 });
+      const plasterMat = new THREE.MeshStandardMaterial({ color: 0x78483b, map: createHearthTexture(), roughness: 0.94 });
       const chimneyLower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.85), plasterMat);
       chimneyLower.position.y = 1.2;
       const chimneyUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.32, 4.2, 4), plasterMat);
@@ -570,12 +614,12 @@ window.StuckOnMe3D = (() => {
       mantel.position.set(0, 2.42, 0.08);
       // Framed picture & ceramic vase on mantel
       const picFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.72, 0.08), beamMat);
-      picFrame.position.set(0, 2.95, 0.38);
+      picFrame.position.set(0, 3.08, 1.00);
       const picArt = new THREE.Mesh(
         new THREE.PlaneGeometry(0.76, 0.58),
-        new THREE.MeshBasicMaterial({ color: 0x89b36b })
+        new THREE.MeshBasicMaterial({map:createDaylightWindowTexture()})
       );
-      picArt.position.set(0, 2.95, 0.43);
+      picArt.position.set(0, 3.08, 1.05);
       const vase = new THREE.Mesh(
         new THREE.CylinderGeometry(0.1, 0.14, 0.36, 12),
         new THREE.MeshStandardMaterial({ color: 0xc9553d, roughness: 0.4 })
@@ -695,7 +739,7 @@ window.StuckOnMe3D = (() => {
 
       // 8. HANGING METAL CONE PENDANT LAMP (clickable to toggle warm lamp!)
       this.lampGroup = new THREE.Group();
-      this.lampGroup.position.set(0, 6.1, -0.2);
+      this.lampGroup.position.set(0, 6.65, -0.2);
       const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x261710 }));
       cord.position.y = -1.0;
       const shade = new THREE.Mesh(
@@ -708,7 +752,29 @@ window.StuckOnMe3D = (() => {
         new THREE.MeshBasicMaterial({ color: 0xfff0c2 })
       );
       this.lampBulb.position.y = -2.28;
-      this.lampGroup.add(cord, shade, this.lampBulb);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.755,0.021,8,48),
+        new THREE.MeshStandardMaterial({color:0xeab15e,metalness:0.48,roughness:0.36}));
+      rim.position.y = -2.38;
+      rim.rotation.x = Math.PI/2;
+      this.lampGroup.add(cord, shade, rim, this.lampBulb);
+      // Two festoons with a single instanced mesh for the bulbs.
+      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.066,10,8),
+        new THREE.MeshBasicMaterial({toneMapped:false}),26);
+      const transform = new THREE.Matrix4();
+      for(let side=0; side<2; side++) {
+        const line = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(-5+side*5,4.7,-4.8),
+          new THREE.Vector3(-2.5+side*5,2.75,-5.6),
+          new THREE.Vector3(side*5,4.7,-4.8));
+        env.add(new THREE.Mesh(new THREE.TubeGeometry(line,24,0.015,4,false),cord.material));
+        for(let i=0; i<13; i++) {
+          const point = line.getPoint((i+0.5)/13);
+          const idx = side*13+i;
+          bulbs.setMatrixAt(idx, transform.makeTranslation(point.x,point.y-0.06,point.z));
+          bulbs.setColorAt(idx, new THREE.Color([0xffdb83,0xff947c,0xffefbd,0x83e1ca][idx%4]));
+        }
+      }
+      env.add(bulbs);
       this.lampGroup.traverse((o) => { o.userData.toy = 'lamp'; });
       env.add(this.lampGroup);
 
@@ -717,8 +783,8 @@ window.StuckOnMe3D = (() => {
       this.tableRadius = 2.5;
       this.tableTopY = 1.52;
 
-      const walnutMat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.48, metalness: 0.06 });
-      // 8-sided (octagonal) walnut dining table matching official Steam screenshots!
+      const walnutMat = new THREE.MeshStandardMaterial({ color:0xc6978a, map: this.walnutTex, roughness: 0.48, metalness: 0.06 });
+      // Octagonal walnut table
       const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(this.tableRadius, this.tableRadius - 0.07, 0.16, 8), walnutMat);
       tableTop.rotation.y = Math.PI / 8;
       tableTop.position.y = this.tableTopY - 0.08;
@@ -742,13 +808,13 @@ window.StuckOnMe3D = (() => {
         new THREE.MeshStandardMaterial({ map: createDoilyTexture(), transparent: true, roughness: 0.9 })
       );
       doily.rotation.x = -Math.PI / 2;
-      doily.position.set(0, this.tableTopY + 0.008, -0.05);
+      doily.position.set(0, this.tableTopY + 0.008, -0.68);
       doily.receiveShadow = true;
       tableGroup.add(doily);
 
       // 3D RED-AND-WHITE ROTATING TURN ARROW on the doily!
       this.turnArrowGroup = new THREE.Group();
-      this.turnArrowGroup.position.set(0, this.tableTopY + 0.045, -0.05);
+      this.turnArrowGroup.position.set(0, this.tableTopY + 0.045, -0.68);
       const arrowRed = new THREE.MeshStandardMaterial({ color: 0xd94132, roughness: 0.45 });
       const arrowCream = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.55 });
       const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.48), arrowRed);
@@ -763,7 +829,7 @@ window.StuckOnMe3D = (() => {
 
       // RED-AND-WHITE STRIPED POPCORN BOWL filled with fluffy popcorn!
       const popGroup = new THREE.Group();
-      popGroup.position.set(0.56, this.tableTopY, -0.18);
+      popGroup.position.set(0.68, this.tableTopY, -0.83);
       const bowl = new THREE.Mesh(
         new THREE.CylinderGeometry(0.24, 0.17, 0.24, 18),
         new THREE.MeshStandardMaterial({ map: createPopcornBowlTexture(), roughness: 0.55 })
@@ -786,7 +852,7 @@ window.StuckOnMe3D = (() => {
         new THREE.CylinderGeometry(0.095, 0.085, 0.17, 14),
         new THREE.MeshStandardMaterial({ color: 0x355070, roughness: 0.35 })
       );
-      mug.position.set(-0.62, this.tableTopY + 0.085, -0.22);
+      mug.position.set(-0.72, this.tableTopY + 0.085, -0.94);
       mug.castShadow = true;
       tableGroup.add(mug);
 
@@ -803,7 +869,7 @@ window.StuckOnMe3D = (() => {
       moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
       this.dustMotes = new THREE.Points(
         moteGeo,
-        new THREE.PointsMaterial({ color: 0xffe4a8, size: 0.05, transparent: true, opacity: 0.45 })
+        new THREE.PointsMaterial({ color: 0xffe4a8, size: 0.025, transparent: true, opacity: 0.45 })
       );
       env.add(this.dustMotes);
     }
@@ -885,7 +951,7 @@ window.StuckOnMe3D = (() => {
       return crown;
     }
 
-    // ==================== 8 OFFICIAL FELT MUPPET PUPPETS ====================
+    // ==================== SEATED FIGURES ====================
     createSpindleChairMesh() {
       const chair = new THREE.Group();
       const mat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.6 });
@@ -912,7 +978,6 @@ window.StuckOnMe3D = (() => {
     }
 
     createPuppetEntry(avatarId, opts = {}) {
-      const spec = AVATAR_SPECS[avatarId] || AVATAR_SPECS.gumdrop;
       const root = new THREE.Group();
       const puppetBodyRoot = new THREE.Group();
       root.add(puppetBodyRoot);
@@ -923,243 +988,19 @@ window.StuckOnMe3D = (() => {
         root.add(chair);
       }
 
-      const skinMat = new THREE.MeshStandardMaterial({
-        color: spec.skin,
-        bumpMap: this.feltBump,
-        bumpScale: 0.026,
-        roughness: 0.94
-      });
-      const topMat = new THREE.MeshStandardMaterial({
-        color: spec.top,
-        bumpMap: this.feltBump,
-        bumpScale: 0.024,
-        roughness: 0.92
-      });
-      const hairMat = new THREE.MeshStandardMaterial({
-        color: spec.hair,
-        bumpMap: this.feltBump,
-        bumpScale: 0.03,
-        roughness: 0.95
-      });
-      const buttonMat = new THREE.MeshStandardMaterial({ color: 0x201510, roughness: 0.25, metalness: 0.12 });
-      const blushMat = new THREE.MeshStandardMaterial({ color: 0xeb7874, roughness: 0.95, transparent: true, opacity: 0.65 });
-
-      // Felt Jumper Torso with 3 signature vertical buttons!
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 0.82, 16), topMat);
-      torso.position.y = 1.44;
-      torso.castShadow = true;
-      puppetBodyRoot.add(torso);
-
-      [1.64, 1.46, 1.28].forEach((by) => {
-        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10), buttonMat);
-        btn.rotation.x = Math.PI / 2;
-        btn.position.set(0, by, 0.34);
-        puppetBodyRoot.add(btn);
-      });
-
-      // Plush Felt Arms & Hands resting on the walnut table
-      const leftArm = new THREE.Group();
-      leftArm.position.set(-0.35, 1.66, 0.06);
-      const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), topMat);
-      lSleeve.rotation.x = Math.PI / 2.25; lSleeve.rotation.z = 0.22; lSleeve.position.set(-0.04, -0.06, 0.2);
-      const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat);
-      lHand.position.set(-0.08, -0.09, 0.41);
-      leftArm.add(lSleeve, lHand);
-
-      const rightArm = new THREE.Group();
-      rightArm.position.set(0.35, 1.66, 0.06);
-      const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 10), topMat);
-      rSleeve.rotation.x = Math.PI / 2.25; rSleeve.rotation.z = -0.22; rSleeve.position.set(0.04, -0.06, 0.2);
-      const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat);
-      rHand.position.set(0.08, -0.09, 0.41);
-      rightArm.add(rSleeve, rHand);
-      puppetBodyRoot.add(leftArm, rightArm);
-
-      // MUPPET HEAD GROUP (Upper Cranium + Separate Hinged Lower Jaw!)
-      const headGroup = new THREE.Group();
-      headGroup.position.set(0, 2.24, 0.04);
-      puppetBodyRoot.add(headGroup);
-
-      // Upper head hemisphere + dark red inner mouth cavity
-      const upperHead = new THREE.Mesh(
-        new THREE.SphereGeometry(0.41, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        skinMat
-      );
-      upperHead.castShadow = true;
-      headGroup.add(upperHead);
-
-      const mouthInside = new THREE.Mesh(
-        new THREE.CircleGeometry(0.36, 18),
-        new THREE.MeshBasicMaterial({ color: 0x5c181a, side: THREE.DoubleSide })
-      );
-      mouthInside.rotation.x = Math.PI / 2;
-      mouthInside.position.y = -0.06;
-      headGroup.add(mouthInside);
-
-      // Hinged Lower Muppet Jaw (flaps open when talking/emoting!)
-      const jawPivot = new THREE.Group();
-      jawPivot.position.set(0, -0.06, -0.14);
-      const lowerJaw = new THREE.Mesh(
-        new THREE.SphereGeometry(0.405, 22, 14, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
-        skinMat
-      );
-      lowerJaw.position.set(0, 0.06, 0.14);
-      lowerJaw.castShadow = true;
-      jawPivot.add(lowerJaw);
-      headGroup.add(jawPivot);
-
-      // Soft Felt Ears (for humanoids)
-      if (spec.style !== 'tomato') {
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), skinMat);
-          ear.scale.set(0.55, 1.0, 0.8);
-          ear.position.set(side * 0.41, 0.02, -0.02);
-          headGroup.add(ear);
-        });
-      }
-
-      // Distinctive Hairstyles / Hats / Tomato Leaf & Ping-Pong Eyes!
-      const isTomato = spec.style === 'tomato';
-      if (spec.style === 'bun') {
-        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
-        hairCap.position.y = 0.03;
-        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), hairMat);
-        bun.position.set(0, 0.52, -0.14);
-        headGroup.add(hairCap, bun);
-      } else if (spec.style === 'bob') {
-        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
-        hairCap.position.y = 0.02;
-        [-0.36, 0.36].forEach((x) => {
-          const sideBob = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.42, 10), hairMat);
-          sideBob.position.set(x, -0.02, -0.06);
-          headGroup.add(sideBob);
-        });
-        headGroup.add(hairCap);
-      } else if (spec.style === 'beanie') {
-        const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), hairMat);
-        beanie.position.y = 0.05;
-        const brim = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.06, 8, 22), new THREE.MeshStandardMaterial({ color: 0xf4e4c1, roughness: 0.95 }));
-        brim.rotation.x = Math.PI / 2;
-        brim.position.y = 0.16;
-        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf4e4c1, roughness: 0.95 }));
-        pom.position.set(0, 0.52, -0.06);
-        headGroup.add(beanie, brim, pom);
-      } else if (spec.style === 'curls' || spec.style === 'glasses') {
-        const curlCoords = [
-          [-0.28, 0.34, -0.05], [0, 0.42, -0.08], [0.28, 0.34, -0.05],
-          [-0.36, 0.18, -0.14], [0.36, 0.18, -0.14], [-0.16, 0.38, -0.22], [0.16, 0.38, -0.22]
-        ];
-        curlCoords.forEach(([x, y, z]) => {
-          const c = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), hairMat);
-          c.position.set(x, y, z);
-          headGroup.add(c);
-        });
-        if (spec.style === 'glasses') {
-          const glassMat = new THREE.MeshStandardMaterial({ color: 0xe6b44c, metalness: 0.75, roughness: 0.25 });
-          [-0.15, 0.15].forEach((gx) => {
-            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 8, 18), glassMat);
-            rim.position.set(gx, 0.08, 0.40);
-            headGroup.add(rim);
-          });
-          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.018, 0.018), glassMat);
-          bridge.position.set(0, 0.08, 0.40);
-          headGroup.add(bridge);
-        }
-      } else if (spec.style === 'tomato') {
-        // Iconic Stuck On Me Tomato puppet: leafy green stem crown on top!
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), hairMat);
-          leaf.rotation.z = Math.PI / 2.6;
-          leaf.rotation.y = a;
-          leaf.position.set(Math.cos(a) * 0.11, 0.42, Math.sin(a) * 0.11 - 0.08);
-          headGroup.add(leaf);
-        }
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.18, 6), hairMat);
-        stem.position.set(0, 0.48, -0.08);
-        headGroup.add(stem);
-      } else if (spec.style === 'pigtails') {
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
-        cap.position.y = 0.03;
-        [-1, 1].forEach((s) => {
-          const tail = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), hairMat);
-          tail.scale.set(0.85, 1.35, 0.85);
-          tail.position.set(s * 0.44, 0.16, -0.08);
-          headGroup.add(tail);
-        });
-        headGroup.add(cap);
-      } else {
-        // Swept felt tuft
-        for (let i = -1; i <= 1; i++) {
-          const t = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), hairMat);
-          t.position.set(i * 0.12, 0.42, -0.06);
-          t.rotation.z = -0.25 - i * 0.15;
-          headGroup.add(t);
-        }
-      }
-
-      // Round Plush Nose
-      const nose = new THREE.Mesh(
-        new THREE.SphereGeometry(0.075, 12, 10),
-        new THREE.MeshStandardMaterial({ color: isTomato ? 0xb53a19 : spec.skin, roughness: 0.9 })
-      );
-      nose.position.set(0, 0.01, 0.42);
-      headGroup.add(nose);
-
-      // Eyes (Normal: glossy button eyes or bulging ping-pong eyes for Tomato!)
-      const normalEyes = new THREE.Group();
-      const eyeY = isTomato ? 0.14 : 0.09;
-      const eyeX = isTomato ? 0.16 : 0.15;
-      const eyeZ = isTomato ? 0.36 : 0.38;
-      [-1, 1].forEach((side) => {
-        if (isTomato) {
-          const white = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 }));
-          white.position.set(side * eyeX, eyeY, eyeZ);
-          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), buttonMat);
-          pupil.position.set(side * eyeX, eyeY, eyeZ + 0.085);
-          normalEyes.add(white, pupil);
-        } else {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), buttonMat);
-          eye.position.set(side * eyeX, eyeY, eyeZ);
-          const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-          glint.position.set(side * eyeX - 0.02, eyeY + 0.02, eyeZ + 0.048);
-          normalEyes.add(eye, glint);
-        }
-      });
-      headGroup.add(normalEyes);
-
-      // X_X Stitched Eyes (Exploded state)
-      const explodedEyes = new THREE.Group();
-      explodedEyes.visible = false;
-      const xMat = new THREE.MeshBasicMaterial({ color: 0x1a0e09 });
-      [-1, 1].forEach((side) => {
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), xMat);
-        b1.position.set(side * eyeX, eyeY, eyeZ + 0.05); b1.rotation.z = Math.PI / 4;
-        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), xMat);
-        b2.position.set(side * eyeX, eyeY, eyeZ + 0.05); b2.rotation.z = -Math.PI / 4;
-        explodedEyes.add(b1, b2);
-      });
-      headGroup.add(explodedEyes);
-
-      // Pink Felt Circle Cheeks
-      [-1, 1].forEach((side) => {
-        const blush = new THREE.Mesh(new THREE.CircleGeometry(0.072, 14), blushMat);
-        blush.position.set(side * 0.27, -0.02, 0.34);
-        blush.rotation.y = side * 0.55;
-        headGroup.add(blush);
-      });
-
-      // FOREHEAD CARD TAPED DIRECTLY WITH CREAM MASKING TAPE! (Exact Stuck On Me look!)
+      const model = window.RoundCast.build(avatarId,puppetBodyRoot,opts.withChair !== false);
+      const {headGroup}=model;
       const fhTex = this.getCardTex('__mystery__', null, { isMystery: true });
       const foreheadMat = new THREE.MeshStandardMaterial({
-        map: fhTex,
+        color: 0x909090, map: fhTex,
         emissiveMap: fhTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.24,
+        emissiveIntensity: 0.64,
         roughness: 0.6
       });
       const foreheadCardGroup = new THREE.Group();
-      foreheadCardGroup.position.set(0, isTomato ? 0.62 : 0.50, 0.45);
+      foreheadCardGroup.position.set(0, model.cardY-.082, 0.395);
+      foreheadCardGroup.scale.setScalar(.915);
       foreheadCardGroup.rotation.x = -0.07;
       foreheadCardGroup.rotation.z = (Math.random() - 0.5) * 0.07;
 
@@ -1178,7 +1019,7 @@ window.StuckOnMe3D = (() => {
         new THREE.BoxGeometry(0.24, 0.075, 0.012),
         new THREE.MeshStandardMaterial({ color: 0xf4e3be, roughness: 0.85, transparent: true, opacity: 0.92 })
       );
-      tapeStrip.position.set(0, 0.33, 0.016);
+      tapeStrip.position.set(0, -0.317, 0.016);
       tapeStrip.rotation.z = 0.09;
       foreheadCardGroup.add(cardMesh, tapeStrip);
       foreheadCardGroup.visible = Boolean(opts.showMysteryCard);
@@ -1186,7 +1027,7 @@ window.StuckOnMe3D = (() => {
 
       // Golden Victory Crown
       const crown = this.createCrownMesh(0.95);
-      crown.position.set(0, 0.62, -0.06);
+      crown.position.set(0, 0.737, -0.043);
       crown.visible = false;
       headGroup.add(crown);
 
@@ -1220,19 +1061,13 @@ window.StuckOnMe3D = (() => {
       return {
         root,
         puppetBodyRoot,
-        headGroup,
-        jawPivot,
-        leftArm,
-        rightArm,
+        ...model,
         foreheadCard: foreheadCardGroup,
         foreheadMat,
-        normalEyes,
-        explodedEyes,
+
         crown,
         balloonsGroup,
         balloonMeshes,
-        materials: { skinMat, topMat },
-        originalColors: { skin: spec.skin, top: spec.top },
         avatarId,
         exploded: false,
         burstSwell: 0,
@@ -1252,70 +1087,25 @@ window.StuckOnMe3D = (() => {
     setPuppetExplodedVisual(entry, exploded) {
       if (entry.exploded === exploded) return;
       entry.exploded = exploded;
-      entry.normalEyes.visible = !exploded;
-      entry.explodedEyes.visible = exploded;
-      if (exploded) {
-        entry.materials.skinMat.color.setHex(0x4b4441);
-        entry.materials.topMat.color.setHex(0x3a3533);
-      } else {
-        entry.materials.skinMat.color.setHex(entry.originalColors.skin);
-        entry.materials.topMat.color.setHex(entry.originalColors.top);
-      }
+      window.RoundCast.setOut(entry,exploded);
     }
 
-    // ==================== HOME & SELF PREVIEW PUPPETS ====================
+    // ==================== HOME PREVIEW ====================
     buildHomePreviewPuppet(avatarId) {
-      if (this.homePuppetEntry) this.scene.remove(this.homePuppetEntry.root);
-      const entry = this.createPuppetEntry(avatarId, { withChair: true, showMysteryCard: true });
-      entry.root.position.set(0, 0, -this.tableRadius - 0.35);
+      if (this.homePuppetEntry) this.releaseMeshes(this.homePuppetEntry.root);
+      const entry = this.createPuppetEntry(avatarId, { withChair:false });
+      entry.root.position.set(0, this.tableTopY+.008, -1.39);
+      entry.root.scale.setScalar(.62);
+      entry.turn=0;
       this.scene.add(entry.root);
       this.homePuppetEntry = entry;
+      entry.arrived = this.elapsed;
     }
 
     setHomeAvatar(avatarId) {
       if (!this.homePuppetEntry || this.homePuppetEntry.avatarId !== avatarId) {
         this.buildHomePreviewPuppet(avatarId);
       }
-    }
-
-    syncSelfPuppet(me, room) {
-      if (!me || !room || room.phase === 'lobby') {
-        if (this.selfPuppetEntry) this.selfPuppetEntry.root.visible = false;
-        return;
-      }
-      if (!this.selfPuppetEntry || this.selfPuppetEntry.avatarId !== me.avatar) {
-        if (this.selfPuppetEntry) this.scene.remove(this.selfPuppetEntry.root);
-        this.selfPuppetEntry = this.createPuppetEntry(me.avatar, { withChair: true, showMysteryCard: true });
-        this.selfPuppetEntry.root.position.set(0, 0, this.tableRadius + 0.42);
-        this.selfPuppetEntry.root.rotation.y = Math.PI; // Faces the center of the table!
-        this.scene.add(this.selfPuppetEntry.root);
-      }
-      this.selfPuppetEntry.root.visible = this.cameraMode === 'self';
-      this.setPuppetExplodedVisual(this.selfPuppetEntry, Boolean(me.exploded));
-      this.selfPuppetEntry.crown.visible = room.crownHolderId === me.id;
-
-      // Update self forehead card (always '?' while alive; reveals when exploded or finished!)
-      if (me.card) {
-        const key = `fh_${me.card.id}`;
-        if (this.selfPuppetEntry.cardKey !== key) {
-          this.selfPuppetEntry.cardKey = key;
-          const t = this.getCardTex(key, me.card, { isForehead: true });
-          this.selfPuppetEntry.foreheadMat.map = t;
-          this.selfPuppetEntry.foreheadMat.emissiveMap = t;
-          this.selfPuppetEntry.foreheadMat.needsUpdate = true;
-        }
-      } else if (this.selfPuppetEntry.cardKey !== '__mystery__') {
-        this.selfPuppetEntry.cardKey = '__mystery__';
-        const t = this.getCardTex('__mystery__', null, { isMystery: true });
-        this.selfPuppetEntry.foreheadMat.map = t;
-        this.selfPuppetEntry.foreheadMat.emissiveMap = t;
-        this.selfPuppetEntry.foreheadMat.needsUpdate = true;
-      }
-
-      // 3-Balloon lives visual on self puppet
-      const showBalloons = room.livesMode === 3 && !me.exploded;
-      this.selfPuppetEntry.balloonsGroup.visible = showBalloons;
-      this.selfPuppetEntry.balloonMeshes.forEach((b, i) => { b.visible = i < me.lives; });
     }
 
     // ==================== TABLE PUPPETS SYNC ====================
@@ -1329,7 +1119,6 @@ window.StuckOnMe3D = (() => {
         this.clearCardRack();
         this.setPartyLevel(0);
         if (this.mochiCrown) this.mochiCrown.visible = false;
-        if (this.selfPuppetEntry) this.selfPuppetEntry.root.visible = false;
         if (this.homePuppetEntry) this.homePuppetEntry.root.visible = true;
         this.setCameraMode('home');
         return;
@@ -1339,9 +1128,6 @@ window.StuckOnMe3D = (() => {
       this.setPartyLevel(room.partyLevel || 0);
       if (this.mochiCrown) this.mochiCrown.visible = room.crownHolderId === 'mochi';
 
-      const me = room.players.find((p) => p.id === myPlayerId);
-      this.syncSelfPuppet(me, room);
-
       let seatedPlayers = room.phase === 'lobby'
         ? room.players.filter((p) => !p.isBot)
         : room.players.filter((p) => p.id !== myPlayerId);
@@ -1349,13 +1135,16 @@ window.StuckOnMe3D = (() => {
       const validIds = new Set(seatedPlayers.map((p) => p.id));
       for (const [pid, entry] of this.puppetEntries.entries()) {
         if (!validIds.has(pid)) {
-          this.puppetsGroup.remove(entry.root);
+          this.releaseMeshes(entry.root);
           if (entry.labelEl) entry.labelEl.remove();
           this.puppetEntries.delete(pid);
         }
       }
 
       const count = seatedPlayers.length;
+      this.overlayContainer.classList.toggle('full-table',count > 3);
+      this.overlayContainer.classList.toggle('in-game',room.phase !== 'lobby');
+      this.updateCameraTargets();
       const seatRadius = this.tableRadius + 0.42;
 
       // Default turn arrow points at YOU if it's your turn!
@@ -1367,7 +1156,7 @@ window.StuckOnMe3D = (() => {
         let entry = this.puppetEntries.get(p.id);
         if (!entry || entry.avatarId !== p.avatar) {
           if (entry) {
-            this.puppetsGroup.remove(entry.root);
+            this.releaseMeshes(entry.root);
             if (entry.labelEl) entry.labelEl.remove();
           }
           entry = this.createPuppetEntry(p.avatar, { withChair: true, showMysteryCard: false });
@@ -1387,7 +1176,8 @@ window.StuckOnMe3D = (() => {
         if (count === 1) {
           angle = Math.PI;
         } else {
-          const maxSpread = Math.min(Math.PI * 1.18, 0.56 * (count - 1));
+          const spacing = room.phase==='lobby' ? .475 : count<=3 ? .69 : .58;
+          const maxSpread = Math.min(3.18, spacing * (count - 1));
           const t = idx / (count - 1) - 0.5;
           angle = Math.PI + t * maxSpread;
         }
@@ -1396,9 +1186,11 @@ window.StuckOnMe3D = (() => {
         const z = Math.cos(angle) * seatRadius;
         entry.root.position.set(x, 0, z);
         entry.root.lookAt(0, 0, 0.25);
+        if (!entry.tray && room.phase !== 'lobby') this.addSeatTray(entry);
+        if (entry.tray) entry.tray.visible=room.phase!=='lobby';
 
         if (room.currentTurnId === p.id) {
-          this.turnArrowTargetAngle = Math.atan2(x, z);
+          this.turnArrowTargetAngle = Math.atan2(x, z-this.turnArrowGroup.position.z);
         }
 
         // Update Forehead Card
@@ -1432,22 +1224,21 @@ window.StuckOnMe3D = (() => {
         entry.balloonsGroup.visible = showBalloons;
         entry.balloonMeshes.forEach((b, i) => { b.visible = i < p.lives; });
 
-        // Authentic Stuck On Me Overhead Name + Forehead Card Name Label
+        // Overhead Name + Forehead Card Name Label
         const isTurn = room.phase === 'playing' && room.currentTurnId === p.id;
         const isMe = p.id === myPlayerId;
-        const balloonsStr = room.livesMode === 3 && !p.exploded && room.phase === 'playing' ? ' ' + '🎈'.repeat(p.lives) : '';
+        const balloonsStr = room.livesMode === 3 && !p.exploded && room.phase === 'playing' ? ' 🎈' + p.lives : '';
         const cardSub = room.phase === 'lobby'
           ? (p.isHost ? '👑 房主' : '已入座')
           : p.exploded
           ? '💥 已爆掉'
           : p.card
-          ? `${p.card.emoji} ${this.escapeHtml(p.card.name)}`
+          ? this.escapeHtml(p.card.name)
           : `剩 ${24 - (p.eliminatedCount || 0)} 张`;
 
         entry.labelEl.classList.toggle('is-turn', isTurn);
         entry.labelEl.classList.toggle('is-exploded', Boolean(p.exploded));
         entry.labelEl.innerHTML = `
-          ${isTurn ? '<div class="p3d-turn-pill">🎤 正在提问</div>' : ''}
           <div class="p3d-name">${this.escapeHtml(p.name)}${isMe ? ' (你)' : ''}${balloonsStr}</div>
           <div class="p3d-sub">${cardSub}</div>
         `;
@@ -1460,178 +1251,257 @@ window.StuckOnMe3D = (() => {
       }
     }
 
+    // Remote trays only show the backs. They never encode another player's exclusions.
+    addSeatTray(entry) {
+      const tray=new THREE.Group();
+      const wood=new THREE.MeshStandardMaterial({map:this.walnutTex,color:0xa56852});
+      const base=new THREE.Mesh(new THREE.BoxGeometry(1.22,.16,.47),wood);
+      base.position.y=.08;
+      const brass=new THREE.Mesh(new THREE.BoxGeometry(1.24,.018,.025),
+        new THREE.MeshStandardMaterial({color:0xffc468}));
+      brass.position.set(0,.153,.236);
+      const decks=new THREE.InstancedMesh(new THREE.BoxGeometry(.122,.161,.015),
+        new THREE.MeshStandardMaterial({map:this.getCardTex('__back__',null,{isBack:true})}),24);
+      for(let i=0;i<24;i++){
+        const r=Math.floor(i/8);
+        const matrix=new THREE.Matrix4().makeRotationX(.12);
+        matrix.setPosition((i%8-3.5)*.147,.225+r*.014,r*.137-.137);
+        decks.setMatrixAt(i,matrix);
+      }
+      tray.add(base,brass,decks);
+      tray.scale.set(.845,.82,1);
+      tray.position.set(0,this.tableTopY,.94);
+      entry.root.add(tray);
+      entry.tray=tray;
+    }
+
     clearTablePuppets() {
       for (const entry of this.puppetEntries.values()) {
-        this.puppetsGroup.remove(entry.root);
+        this.releaseMeshes(entry.root);
         if (entry.labelEl) entry.labelEl.remove();
       }
       this.puppetEntries.clear();
     }
 
     // ==================== WALNUT STEPPED 24-CARD BOARD + GOLD BRASS RODS ====================
+    releaseMeshes(root, detach = true) {
+      // Maps belong to the shared texture cache, meshes own only geometry and materials.
+      const resources = new Set();
+      root.traverse(obj => {
+        if (obj.isInstancedMesh) resources.add(obj);
+        if (obj.geometry) resources.add(obj.geometry);
+        if (obj.material) [obj.material].flat().forEach(m => resources.add(m));
+      });
+      resources.forEach(r => r.dispose());
+      if (detach) root.removeFromParent();
+    }
+
     clearCardRack() {
-      while (this.rackGroup.children.length > 0) {
-        this.rackGroup.remove(this.rackGroup.children[0]);
-      }
+      this.releaseMeshes(this.rackGroup, false);
+      this.rackGroup.clear();
       this.cardTiles = [];
+      this.lastBoardCards = [];
       this.currentBoardCardsKey = '';
     }
 
-    isPortrait() {
-      return window.innerHeight > window.innerWidth * 1.05;
+    rackColumns() {
+      const ratio = innerWidth / innerHeight;
+      return ratio < .7 ? 4 : ratio < 1.21 ? 6 : 8;
     }
 
     syncCardRack(boardCards, eliminatedIds) {
-      this.lastBoardCards = boardCards;
-      this.lastEliminatedIds = eliminatedIds;
-      const key = boardCards.map((c) => c.id).join(',') + '|' + (this.isPortrait() ? 'P' : 'L');
+      const key = boardCards.map(c => c.id).join(',') + '|' + this.rackColumns();
       if (key !== this.currentBoardCardsKey) {
         this.buildCardRack(boardCards);
         this.currentBoardCardsKey = key;
+        this.fitRack();
       }
       this.updateCardRackStates(eliminatedIds);
     }
 
-    buildCardRack(boardCards) {
-      this.clearCardRack();
-      if (!boardCards || boardCards.length === 0) return;
-
-      // Exact 3 tiers × 8 cols on desktop/landscape (faithful to Steam!), 6 stepped tiers × 4 cols on narrow portrait phones!
-      const portrait = this.isPortrait();
-      const cols = portrait ? 4 : 8;
-      const rows = Math.ceil(boardCards.length / cols);
-
-      const cardW = portrait ? 0.22 : 0.235;
-      const cardH = portrait ? 0.265 : 0.285;
-      const gapX = portrait ? 0.036 : 0.035;
-      const gapZ = portrait ? 0.30 : 0.34;
-      const rowStepY = portrait ? 0.025 : 0.045;
-
-      const rackW = cols * cardW + (cols - 1) * gapX + 0.18;
-      const rackD = (rows - 1) * gapZ + 0.34;
-
-      this.rackGroup.position.set(0, this.tableTopY + 0.015, portrait ? 1.24 : 1.38);
-
-      const walnutTrayMat = new THREE.MeshStandardMaterial({ map: this.walnutTex, roughness: 0.55 });
-      const brassRodMat = new THREE.MeshStandardMaterial({ color: 0xe6b647, metalness: 0.85, roughness: 0.22 });
-
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.05, rackD), walnutTrayMat);
-      tray.position.y = 0.025;
-      tray.receiveShadow = true;
-      tray.castShadow = true;
-      this.rackGroup.add(tray);
-
-      // Stepped Walnut Tiers + Bright Gold/Brass Horizontal Hinge Rods!
-      for (let r = 0; r < rows; r++) {
-        const z = (r - (rows - 1) / 2) * gapZ;
-        const elev = (rows - 1 - r) * rowStepY;
-        const stepH = 0.036 + elev;
-        const step = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.08, stepH, 0.08), walnutTrayMat);
-        step.position.set(0, 0.04 + stepH / 2, z + 0.01);
-        step.receiveShadow = true;
-        this.rackGroup.add(step);
-
-        // Iconic bright gold/brass hinge rod across every tier!
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, rackW - 0.06, 10), brassRodMat);
-        rod.rotation.z = Math.PI / 2;
-        rod.position.set(0, 0.072 + elev, z + 0.03);
-        this.rackGroup.add(rod);
-      }
-
-      const sideEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd6b88e, roughness: 0.7 });
-      const cardGeo = new THREE.BoxGeometry(cardW, cardH, 0.015);
-
-      boardCards.forEach((card, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const x = (col - (cols - 1) / 2) * (cardW + gapX);
-        const z = (row - (rows - 1) / 2) * gapZ;
-        const elev = (rows - 1 - row) * rowStepY;
-        const baseY = 0.075 + elev;
-
-        const pivot = new THREE.Group();
-        pivot.position.set(x, baseY, z);
-
-        const fTex = this.getCardTex(`front_${card.id}`, card, {});
-        const frontMat = new THREE.MeshStandardMaterial({
-          map: fTex,
-          emissiveMap: fTex,
-          emissive: new THREE.Color(0xffffff),
-          emissiveIntensity: 0.24,
-          roughness: 0.58
-        });
-        const backMat = new THREE.MeshStandardMaterial({
-          map: this.getCardTex(`back_${card.id}`, card, { isBack: true }),
-          roughness: 0.85
-        });
-
-        const mesh = new THREE.Mesh(cardGeo, [
-          sideEdgeMat, sideEdgeMat, sideEdgeMat, sideEdgeMat,
-          frontMat,
-          backMat
-        ]);
-        mesh.position.y = cardH / 2;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.userData.cardId = card.id;
-        pivot.add(mesh);
-
-        pivot.rotation.x = -1.02;
-        this.rackGroup.add(pivot);
-
-        this.cardTiles.push({
-          card,
-          pivot,
-          mesh,
-          frontMat,
-          backMat,
-          eliminated: false,
-          targetFlipY: 0,
-          baseY
-        });
+    // The wide table leaves space for two glazed cups just outside the card slots.
+    addTableDetails(width) {
+      const shade=new THREE.MeshBasicMaterial({
+        map:this.contactTexture,transparent:true,depthWrite:false,toneMapped:false
       });
+      const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width*1.42,6),shade);
+      shadow.rotation.x=-Math.PI/2;
+      shadow.position.set(0,-1.36,.63);
+      this.rackGroup.add(shadow);
+      const coaster=new THREE.MeshStandardMaterial({color:0x995221,roughness:.9});
+      const coffee=new THREE.MeshStandardMaterial({color:0x271310,roughness:.25});
+      const cupShape=[[0,0],[.59,0],[.67,.09],[.72,1.32],[.69,1.36],[.64,1.32],[.58,.14],[0,.14]];
+      const cupGeo=new THREE.LatheGeometry(cupShape.map(([x,y])=>new THREE.Vector2(x,y)),28);
+      for (const side of [-1,1]) {
+        const set=new THREE.Group();
+        const glaze=new THREE.MeshStandardMaterial({color:side<0 ? 0x343457 : 0xbe7744,roughness:.27});
+        const cup=new THREE.Mesh(cupGeo,glaze);
+        const handle=new THREE.Mesh(new THREE.TorusGeometry(.36,.095,8,20),glaze);
+        handle.position.set(side*.72,.69,0);
+        const drink=new THREE.Mesh(new THREE.CircleGeometry(.66,28),coffee);
+        drink.rotation.x=-Math.PI/2;
+        drink.position.y=1.09;
+        const base=new THREE.Mesh(new THREE.CylinderGeometry(.99,1,.065,28),coaster);
+        const contact=new THREE.Mesh(new THREE.PlaneGeometry(3.65,3.65),shade);
+        contact.rotation.x=-Math.PI/2;
+        contact.position.set(.13,-.04,.19);
+        set.add(contact,base,drink,cup,handle);
+        set.position.set(side*(width/2+1.43),-1.24,side<0 ? 1.06 : .65);
+        set.rotation.y=-side*.25;
+        this.rackGroup.add(set);
+      }
     }
 
-    updateCardRackStates(eliminatedIds) {
-      const elimSet = new Set(eliminatedIds || []);
-      for (const tile of this.cardTiles) {
-        tile.eliminated = elimSet.has(tile.card.id);
-        tile.targetFlipY = tile.eliminated ? Math.PI : 0;
-        tile.pivot.visible = !(this.onlyShowAlive && tile.eliminated);
+    buildCardRack(cards) {
+      this.clearCardRack();
+      this.lastBoardCards = cards;
+      if (!cards.length) return;
+      const allowed = new Set(cards.map(c => c.id));
+      for (const [key,tex] of this.cardTexCache) {
+        if (!key.startsWith('__') && !allowed.has(key.slice(key.indexOf('_')+1))) {
+          tex.dispose();
+          this.cardTexCache.delete(key);
+        }
+      }
 
-        const wantsGold = this.guessMode && !tile.eliminated;
-        const texKey = wantsGold ? `gold_${tile.card.id}` : `front_${tile.card.id}`;
-        const desiredTex = this.getCardTex(texKey, tile.card, { isGold: wantsGold });
-        if (tile.frontMat.map !== desiredTex) {
-          tile.frontMat.map = desiredTex;
-          tile.frontMat.emissiveMap = desiredTex;
-          tile.frontMat.needsUpdate = true;
+      const cols = this.rackColumns(), rows = Math.ceil(cards.length / cols);
+      const pitch = cols === 8 ? 1.29 : 1.16;
+      const width = cols*pitch+.18;
+      if(cols===8) this.addTableDetails(width);
+      const wood = new THREE.MeshStandardMaterial({ map:this.walnutTex, color:0xcf9177, roughness:.74 });
+      const brass = new THREE.MeshStandardMaterial({ color:0xffc25f, roughness:.38, metalness:.28 });
+      const edge = new THREE.MeshStandardMaterial({ color:0xb68e69 });
+      const cardGeo = new THREE.BoxGeometry(1,1.13,.042);
+      cardGeo.clearGroups();
+      cardGeo.addGroup(0,24,0);
+      cardGeo.addGroup(24,6,1);
+      cardGeo.addGroup(30,6,0);
+      const stepGeo = new THREE.BoxGeometry(width,.64,1.36);
+      const rodGeo = new THREE.CylinderGeometry(.043,.043,width+.05,12);
+      this.rackGroup.rotation.x=.565;
+      this.rackCamera.position.z = cols===8 ? 12.4 : cols===6 ? 22 : 39;
+      const back = this.getCardTex('__back__',null,{isBack:true});
+      for (let row=0;row<rows;row++) {
+        const r=row-(rows-1)/2;
+        const y=-r*.615, z=r*1.34;
+        const step=new THREE.Mesh(stepGeo,wood);
+        step.position.set(0,y-.396,z-.59);
+        const hinge=new THREE.Mesh(rodGeo,brass);
+        hinge.rotation.z=Math.PI/2;
+        hinge.position.set(0,y-.031,z+.031);
+        this.rackGroup.add(step,hinge);
+        for (let col=0;col<cols;col++) {
+          const card=cards[row*cols+col];
+          if (!card) continue;
+          const front = this.getCardTex('front_'+card.id,card,{});
+          const face = new THREE.MeshBasicMaterial({map:front,toneMapped:false});
+          const mesh=new THREE.Mesh(cardGeo,[edge,face]);
+          mesh.position.y=.579;
+          mesh.userData.cardId=card.id;
+          const pivot=new THREE.Group();
+          pivot.rotation.x=-.23;
+          pivot.position.set((col-(cols-1)/2)*pitch,y,z);
+          pivot.add(mesh);
+          this.rackGroup.add(pivot);
+          this.cardTiles.push({card,mesh,pivot,front,face,back,baseY:y,fold:0,velocity:0});
         }
       }
     }
 
-    setGuessMode(enabled, eliminatedIds) {
-      this.guessMode = Boolean(enabled);
-      this.updateCardRackStates(eliminatedIds);
-      if (enabled && this.cameraMode !== 'board') {
-        this.setCameraMode('board');
+    // A foreground pass keeps the physical hinges and their tap targets in place
+    // while the player turns to look at another seat. The room still fills the screen.
+    fitRack() {
+      if (!this.cardTiles.length || this.cameraMode!=='table') return;
+      const frame = document.querySelector('.game-3d-spacer').getBoundingClientRect();
+      if (!frame.height) return;
+      const cols=this.rackColumns(), camera=this.rackCamera;
+      const w=innerWidth, h=innerHeight;
+      camera.updateMatrixWorld();
+      this.rackGroup.updateMatrixWorld(true);
+      const point = new THREE.Vector3();
+      let top=-Infinity, bottom=Infinity, right=0;
+      for (const tile of this.cardTiles) {
+        // Project both the standing card and the folded one, including hit slop.
+        for(const [dx,dy,dz] of [[.57,1.22,-.27],[.57,-.065,.08],[.57,0,-1.21]]) {
+          point.copy(tile.pivot.position);
+          point.x=Math.abs(point.x)+dx;
+          point.y=tile.baseY+dy;
+          point.z+=dz;
+          point.applyMatrix4(this.rackGroup.matrixWorld);
+          const depth=camera.position.z-point.z;
+          top=Math.max(top,point.y/depth);
+          bottom=Math.min(bottom,point.y/depth);
+          right=Math.max(right,point.x/depth);
+        }
+      }
+      const fraction=cols===8 ? (h<510 ? .398 : .356) : cols===6 ? .468 : .565;
+      const scale=Math.min(frame.width/(right*2),frame.height*fraction/(top-bottom));
+      const y0=frame.bottom-6+scale*bottom;
+      this.rackTop=y0-scale*top;
+      const x0=frame.left+frame.width/2;
+      camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(h/(2*scale)));
+      camera.setViewOffset(w,h,w/2-x0,h/2-y0,w,h);
+      // Keep the whole slot tappable even when the card itself is edge-on.
+      for(const tile of this.cardTiles){
+        const anchor=tile.pivot.position;
+        point.set(anchor.x,tile.baseY,anchor.z).applyMatrix4(this.rackGroup.matrixWorld);
+        const base=y0-point.y*scale/(camera.position.z-point.z);
+        point.set(anchor.x,tile.baseY+.56,anchor.z-.135).applyMatrix4(this.rackGroup.matrixWorld);
+        const unit=scale/(camera.position.z-point.z);
+        const cx=x0+point.x*unit;
+        tile.slot={x:cx,y:y0-point.y*unit,halfWidth:unit*.566,base,unit};
       }
     }
 
-    setOnlyShowAlive(enabled, eliminatedIds) {
-      this.onlyShowAlive = Boolean(enabled);
+    updateCardRackStates(eliminatedIds) {
+      this.lastEliminatedIds=eliminatedIds || [];
+      const removed=new Set(this.lastEliminatedIds);
+      const drag=this.gesture;
+      if (drag?.moved && drag.ids) {
+        drag.ids.forEach(id=>drag.remove ? removed.add(id) : removed.delete(id));
+      }
+      for(const tile of this.cardTiles){
+        tile.eliminated=removed.has(tile.card.id);
+        tile.gold=this.guessMode && !tile.eliminated;
+        tile.upright=tile.gold ? this.getCardTex('gold_'+tile.card.id,tile.card,{isGold:true}) : tile.front;
+      }
+    }
+
+    setGuessMode(enabled,eliminatedIds) {
+      if(this.guessMode!==enabled) this.cancelGesture();
+      this.guessMode=enabled;
       this.updateCardRackStates(eliminatedIds);
     }
 
-    // ==================== CAMERA MODES (HOME / LOBBY / TABLE / BOARD / SELF) ====================
+    animateRack(dt) {
+      for (const tile of this.cardTiles) {
+        const goal=tile.eliminated ? 1 : 0;
+        // Critically damped hinge. Reversing mid-flip retains its velocity.
+        const delta=tile.fold-goal;
+        const v=tile.velocity+22*delta, decay=Math.exp(-22*dt);
+        tile.fold=goal+(delta+v*dt)*decay;
+        tile.velocity=(tile.velocity-22*v*dt)*decay;
+        tile.pivot.rotation.x=-.23-(Math.PI/2-.23)*tile.fold;
+        tile.pivot.position.y=tile.baseY+(tile.gold ? .036 : 0);
+        tile.face.map=tile.fold>.58 ? tile.back : tile.upright;
+        tile.face.color.setHex(tile.fold>.58 ? 0xc69878 : 0xfff9ef);
+      }
+    }
+
+    // ==================== HOME, LOBBY AND TABLE ====================
+
     setCameraMode(mode) {
+      if (this.cameraMode === mode) return;
+      this.cancelGesture();
       this.cameraMode = mode;
       this.panYawOffset = 0;
       this.panPitchOffset = 0;
       this.zoomOffset = 0;
-      if (this.selfPuppetEntry) {
-        this.selfPuppetEntry.root.visible = mode === 'self';
-      }
+      const playing=mode==='table';
+      this.frontFill.intensity=playing ? .2 : .36;
+      this.hemiLight.intensity=playing ? .32 : .72;
+      this.sunLight.color.setHex(playing ? 0xffbe81 : 0xffe4b3);
+      this.renderer.toneMappingExposure=playing ? .70 : .91;
       this.updateCameraTargets();
     }
 
@@ -1642,32 +1512,63 @@ window.StuckOnMe3D = (() => {
     }
 
     updateCameraTargets() {
-      const portrait = this.isPortrait();
-      if (this.cameraMode === 'home') {
-        this.cameraPosTarget.set(0, 3.2, portrait ? 3.55 : 2.95);
-        this.cameraLookTarget.set(0, 2.18, -2.25);
-      } else if (this.cameraMode === 'lobby') {
-        this.cameraPosTarget.set(0, portrait ? 3.65 : 3.45, portrait ? 4.45 : 3.75);
-        this.cameraLookTarget.set(0, portrait ? 1.48 : 1.88, -1.85);
-      } else if (this.cameraMode === 'board') {
-        this.cameraPosTarget.set(0, portrait ? 4.45 : 3.58, portrait ? 1.92 : 2.08);
-        this.cameraLookTarget.set(0, this.tableTopY + 0.12, portrait ? 1.24 : 1.38);
-      } else if (this.cameraMode === 'self') {
-        // Press C: Swing camera to the center of the table looking back at YOUR OWN 3D puppet!
-        this.cameraPosTarget.set(0.3, 2.75, 0.55);
-        this.cameraLookTarget.set(0, 2.25, this.tableRadius + 0.42);
+      // Map the optical centre to the actual free space between the HUD panels.
+      const mode = this.cameraMode;
+      const stage = document.querySelector(mode === 'home' ? '.stage-spacer-home' :
+        mode === 'lobby' ? '.lobby-3d-viewport' : '.game-3d-spacer');
+      const box = stage.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const portrait = this.rackColumns()!==8;
+      const w = innerWidth, h = innerHeight;
+      let spanX, spanY;
+      if (mode === 'home') {
+        this.cameraPosTarget.set(0,2.904,1.66);
+        this.cameraLookTarget.set(0,2.34,-1.39);
+        spanX = 1.46;
+        spanY = 1.975;
+      } else if (mode === 'table') {
+        this.fitRack();
+        const top=box.top, limit=this.rackTop || h*.48;
+        const height=limit-top;
+        const centerY=top+height*(portrait ? .545 : .538);
+        const focal=Math.min(height*(portrait ? 2.34 : 2.39),box.width*1.15);
+        this.cameraPosTarget.set(0,2.43,3.72);
+        this.cameraLookTarget.set(0,2.11,-2.68);
+        const zoom=2*focal*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))/h;
+        this.lensTarget.set(w/2-box.left-box.width/2,h/2-centerY,zoom);
+        this.overlayContainer.style.setProperty('--label-width',portrait ? '22vw' : '12vw');
+        return;
       } else {
-        // 'table' — Authentic first-person seated perspective around the round table!
-        this.cameraPosTarget.set(0, portrait ? 3.2 : 2.95, portrait ? 3.55 : 3.05);
-        this.cameraLookTarget.set(0, 2.32, -1.85);
+        this.cameraPosTarget.set(0,3.35,3.55);
+        this.cameraLookTarget.set(0,2.16,-2.61);
+        spanX = this.puppetEntries.size <= 1 ? 2.95 : 4.56;
+        spanY = 3.25;
       }
+      const distance = this.cameraPosTarget.distanceTo(this.cameraLookTarget);
+      const baseHeight = 2*distance*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2));
+      const zoom = baseHeight * Math.min(box.width/spanX, box.height/spanY) / h;
+      this.lensTarget.set(w/2-box.left-box.width/2, h/2-box.top-box.height/2, zoom);
     }
 
     focusPlayer(playerId) {
       const entry = this.puppetEntries.get(playerId);
       if (!entry) return;
-      const dx = entry.root.position.x;
-      this.panYawOffset = THREE.MathUtils.clamp(-dx * 0.24, -0.75, 0.75);
+      if (this.cameraMode !== 'table' && this.cameraMode !== 'lobby') return;
+      const seat = entry.root.position;
+      this.panYawOffset = -Math.atan2(seat.x, this.cameraPosTarget.z-seat.z);
+      this.panPitchOffset = 0;
+    }
+
+    stepSeat(direction) {
+      if (this.cameraMode !== 'table') return;
+      const angles = Array.from(this.puppetEntries.values(), entry => {
+        const seat = entry.root.position;
+        return { id:entry.playerId, yaw:-Math.atan2(seat.x,this.cameraPosTarget.z-seat.z) };
+      }).sort((a,b) => b.yaw-a.yaw);
+      if (!angles.length) return;
+      const nearest = angles.reduce((best,seat,i) =>
+        Math.abs(seat.yaw-this.panYawOffset) < Math.abs(angles[best].yaw-this.panYawOffset) ? i : best, 0);
+      this.focusPlayer(angles[(nearest+direction+angles.length)%angles.length].id);
     }
 
     // ==================== 3D FX: REACTIONS, COTTON BURST, DRUMROLL, CONFETTI ====================
@@ -1706,7 +1607,7 @@ window.StuckOnMe3D = (() => {
       this.shakeTime = 0.6;
       this.shakeIntensity = explodedFull ? 0.17 : 0.09;
       if (explodedFull) {
-        this.redMoodTimer = 3.2; // Dramatic Stuck On Me crimson lighting shift!
+        this.redMoodTimer = 3.2;
       }
 
       let origin = new THREE.Vector3(0, 2.2, 1.2);
@@ -1720,7 +1621,7 @@ window.StuckOnMe3D = (() => {
         this.focusPlayer(playerId);
       }
 
-      // Authentic Stuck On Me puffy WHITE COTTON STUFFING burst!
+      // puffy WHITE COTTON STUFFING burst!
       const count = explodedFull ? 60 : 22;
       for (let i = 0; i < count; i++) {
         const isCotton = i < Math.floor(count * 0.72);
@@ -1779,100 +1680,135 @@ window.StuckOnMe3D = (() => {
 
     // ==================== INPUT: DRAG LOOK, SWIPE-KNOCK CARDS, ZOOM, DOUBLE-TAP RECENTER ====================
     raycastCardAt(clientX, clientY) {
-      const rect = this.canvas.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1
-      );
-      this.raycaster.setFromCamera(ndc, this.camera);
-      const cardMeshes = this.cardTiles.filter((t) => t.pivot.visible).map((t) => t.mesh);
-      const hits = this.raycaster.intersectObjects(cardMeshes, false);
-      return hits.length > 0 ? hits[0].object.userData.cardId : null;
+      if (this.cameraMode!=='table') return null;
+      let best=Infinity, id=null;
+      for (const tile of this.cardTiles) {
+        const slot=tile.slot;
+        if (!slot) continue;
+        const dx=Math.abs(clientX-slot.x);
+        const dy=Math.abs(clientY-slot.y);
+        if (dx>slot.halfWidth || dy>slot.unit*.607) continue;
+        const distance=(dx*dx+dy*dy)/(slot.unit*slot.unit);
+        if(distance<best){ best=distance; id=tile.card.id; }
+      }
+      return id;
+    }
+
+    cancelGesture() {
+      const preview = this.gesture?.ids;
+      this.gesture = null;
+      this.pointers.clear();
+      this.lastTap = null;
+      if (preview) this.updateCardRackStates(this.lastEliminatedIds);
     }
 
     bindInput() {
-      this.canvas.addEventListener('pointerdown', (e) => {
-        this.pointerDown = true;
-        this.pointerMoved = false;
-        this.isSwipingBoard = false;
-        this.swipedCardIds.clear();
-        this.pointerStart = { x: e.clientX, y: e.clientY };
-        this.lastPointer = { x: e.clientX, y: e.clientY };
+      const points = this.pointers;
+      const clamp = THREE.MathUtils.clamp;
+      const gap = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+      const point = e => ({ x:e.clientX, y:e.clientY });
+      const canLook = () => ['table','lobby'].includes(this.cameraMode);
+      const pinchDistance = () => gap(...points.values());
 
-        // In Board View (not guess mode), pressing on a card enables Left-Click+Drag SWIPE-KNOCK!
-        if (this.cameraMode === 'board' && !this.guessMode && this.lastPhase === 'playing') {
-          const hitId = this.raycastCardAt(e.clientX, e.clientY);
-          if (hitId) {
-            const tile = this.cardTiles.find((t) => t.card.id === hitId);
-            if (tile) {
-              this.isSwipingBoard = true;
-              this.swipeTargetElim = !tile.eliminated;
-              this.swipedCardIds.add(hitId);
-            }
+      // Taps are handled on pointerup. Suppress the synthetic click that would
+      // otherwise land on the modal (possibly its confirm button) just opened.
+      this.canvas.addEventListener('touchend', e => {
+        if (e.cancelable) e.preventDefault();
+      }, { passive:false });
+      this.canvas.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        this.canvas.setPointerCapture(e.pointerId);
+        const start = point(e);
+        points.set(e.pointerId,start);
+        if (points.size > 1) {
+          // Cancel the first finger's preview, even when a pinch starts over a card.
+          this.gesture = { pinch:Math.max(1,pinchDistance()), zoom:this.zoomOffset };
+          this.lastTap = null;
+          this.updateCardRackStates(this.lastEliminatedIds);
+          return;
+        }
+        const drag = this.gesture = { start, last:start, moved:false };
+        if (this.cameraMode === 'table' && !this.guessMode && this.lastPhase === 'playing') {
+          const id = this.raycastCardAt(start.x,start.y);
+          if (id) {
+            drag.ids = new Set([id]);
+            drag.remove = !this.lastEliminatedIds.includes(id);
           }
         }
       });
 
-      window.addEventListener('pointermove', (e) => {
-        if (!this.pointerDown) return;
-        const dx = e.clientX - this.lastPointer.x;
-        const dy = e.clientY - this.lastPointer.y;
-        this.lastPointer = { x: e.clientX, y: e.clientY };
-
-        if (Math.hypot(e.clientX - this.pointerStart.x, e.clientY - this.pointerStart.y) > 8) {
-          this.pointerMoved = true;
-        }
-
-        if (this.isSwipingBoard && this.pointerMoved) {
-          const hitId = this.raycastCardAt(e.clientX, e.clientY);
-          if (hitId && !this.swipedCardIds.has(hitId)) {
-            this.swipedCardIds.add(hitId);
-            if (this.callbacks.onSwipeCard) {
-              this.callbacks.onSwipeCard(hitId, this.swipeTargetElim);
-            }
+      const move = e => {
+        const drag = this.gesture;
+        if (!drag || !points.has(e.pointerId)) return;
+        const next = point(e);
+        points.set(e.pointerId,next);
+        if (drag.pinch) {
+          if (points.size === 2 && canLook()) {
+            this.zoomOffset = clamp(drag.zoom - Math.log(Math.max(1,pinchDistance())/drag.pinch)*2.4,-1.6,0.8);
           }
           return;
         }
-
-        if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'self') {
-          this.panYawOffset = THREE.MathUtils.clamp(this.panYawOffset + dx * 0.0044, -0.95, 0.95);
-          this.panPitchOffset = THREE.MathUtils.clamp(this.panPitchOffset + dy * 0.0024, -0.28, 0.28);
-        }
-      });
-
-      window.addEventListener('pointerup', (e) => {
-        if (!this.pointerDown) return;
-        this.pointerDown = false;
-
-        // If user dragged across multiple cards, ensure the starting card also flipped!
-        if (this.isSwipingBoard && this.pointerMoved && this.swipedCardIds.size > 1) {
-          const firstId = Array.from(this.swipedCardIds)[0];
-          if (firstId && this.callbacks.onSwipeCard) {
-            this.callbacks.onSwipeCard(firstId, this.swipeTargetElim);
+        if (!drag.moved && gap(next,drag.start) < 9) return;
+        const prev = drag.last;
+        drag.last = next;
+        const dx = next.x-prev.x, dy = next.y-prev.y;
+        if (drag.ids) {
+          // Sample the whole stroke. A fast flick may cross several cards in one frame.
+          const steps = Math.max(1,Math.ceil(gap(prev,next)/12));
+          const oldSize = drag.ids.size;
+          for (let i=1;i<=steps;i++) {
+            const id = this.raycastCardAt(prev.x+dx*i/steps,prev.y+dy*i/steps);
+            if (id) drag.ids.add(id);
           }
-          this.isSwipingBoard = false;
+          const changed = !drag.moved || oldSize !== drag.ids.size;
+          drag.moved = true;
+          if (changed) this.updateCardRackStates(this.lastEliminatedIds);
+        } else if (this.cameraMode === 'home') {
+          this.homePuppetEntry.turn += dx * .013;
+        } else if (canLook()) {
+          this.panYawOffset = clamp(this.panYawOffset + dx*0.0032,-1.45,1.45);
+          if (this.cameraMode==='lobby') this.panPitchOffset = clamp(this.panPitchOffset + dy*.0028,-.65,.65);
+        }
+        drag.moved = true;
+      };
+      this.canvas.addEventListener('pointermove',move);
+      this.canvas.addEventListener('pointerup',e => {
+        if (!points.has(e.pointerId)) return;
+        move(e);
+        points.delete(e.pointerId);
+        if (points.size) return;
+        const drag = this.gesture;
+        this.gesture = null;
+        if (!drag || drag.pinch) return;
+        if (drag.moved) {
+          this.lastTap = null;
+          if (drag.ids) {
+            this.callbacks.onSwipeCards?.([...drag.ids],drag.remove);
+            this.updateCardRackStates(this.lastEliminatedIds);
+          }
           return;
         }
-        this.isSwipingBoard = false;
-
-        if (!this.pointerMoved) {
-          const now = Date.now();
-          if (now - this.lastTapTime < 280 && (this.cameraMode === 'table' || this.cameraMode === 'lobby')) {
-            this.recenterCamera();
-            this.lastTapTime = 0;
-            return;
-          }
-          this.lastTapTime = now;
-          this.handleTap(e.clientX, e.clientY);
+        if (this.cameraMode === 'home') {
+          this.homePuppetEntry.arrived = this.elapsed;
+          this.homePuppetEntry.turn = 0;
+          return;
         }
+        const now = performance.now();
+        if (canLook() && !this.raycastCardAt(e.clientX,e.clientY) && this.lastTap && now-this.lastTap.time<290 && gap(this.lastTap,drag.start)<32) {
+          this.recenterCamera();
+          this.lastTap = null;
+          return;
+        }
+        this.lastTap = { ...drag.start, time:now };
+        this.handleTap(drag.start.x,drag.start.y);
       });
-
-      // Mouse scroll wheel zoom!
-      this.canvas.addEventListener('wheel', (e) => {
-        if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'board') {
-          this.zoomOffset = THREE.MathUtils.clamp(this.zoomOffset + e.deltaY * 0.0012, -0.75, 0.65);
-        }
-      }, { passive: true });
+      const cancel = e => { if (points.has(e.pointerId)) this.cancelGesture(); };
+      this.canvas.addEventListener('pointercancel',cancel);
+      this.canvas.addEventListener('lostpointercapture',cancel);
+      window.addEventListener('blur',()=>this.cancelGesture());
+      this.canvas.addEventListener('wheel',e => {
+        if (canLook()) this.zoomOffset = clamp(this.zoomOffset + e.deltaY*0.0015,-1.6,0.8);
+      },{passive:true});
     }
 
     handleTap(clientX, clientY) {
@@ -1883,17 +1819,14 @@ window.StuckOnMe3D = (() => {
       );
       this.raycaster.setFromCamera(ndc, this.camera);
 
-      // 1. Check 3D Card Rack
-      if (this.lastPhase === 'playing' || this.lastPhase === 'finished') {
-        const cardMeshes = this.cardTiles.filter((t) => t.pivot.visible).map((t) => t.mesh);
-        const cardHits = this.raycaster.intersectObjects(cardMeshes, false);
-        if (cardHits.length > 0) {
-          const cardId = cardHits[0].object.userData.cardId;
-          if (cardId && this.callbacks.onCardTap) this.callbacks.onCardTap(cardId);
+      if (this.cameraMode==='table') {
+        const id=this.raycastCardAt(clientX,clientY);
+        if (id) {
+          this.callbacks.onCardTap?.(id);
           return;
         }
+        if (clientY>=this.rackTop) return;
       }
-
       // 2. Check 3D Puppets
       if (this.lastPhase === 'playing' || this.lastPhase === 'finished') {
         const puppetHits = this.raycaster.intersectObjects(this.puppetsGroup.children, true);
@@ -1919,26 +1852,37 @@ window.StuckOnMe3D = (() => {
     }
 
     handleResize() {
+      this.cancelGesture();
       const w = window.innerWidth;
       const h = window.innerHeight;
       this.camera.aspect = w / h;
       this.camera.fov = h > w * 1.1 ? 54 : 46;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h, false);
-      this.updateCameraTargets();
       if (this.lastBoardCards && this.lastBoardCards.length > 0) {
         this.syncCardRack(this.lastBoardCards, this.lastEliminatedIds || []);
       }
+      this.updateCameraTargets();
     }
 
     escapeHtml(str) {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    posePlayer(entry,dt,isTurn) {
+      const t = this.elapsed + entry.phaseOffset;
+      const age = entry.reactAnim ? this.elapsed - entry.reactAnim.start : 0;
+      if (age >= 1.6) entry.reactAnim=null;
+      const action = entry.exploded ? 'out' : entry.reactAnim?.type;
+      window.RoundCast.pose(entry,t,dt,action,age,isTurn);
+      entry.balloonsGroup.position.y = 2.55 + Math.sin(t*2.2)*.08;
+      entry.foreheadCard.rotation.x = -.07 + .028*Math.sin(t*3.1);
+    }
+
     // ==================== MAIN ANIMATION LOOP ====================
     animate() {
       requestAnimationFrame(() => this.animate());
-      const dt = Math.min(this.clock.getDelta(), 0.05);
+      const dt = Math.min(this.clock.getDelta(), 0.08);
       this.elapsed += dt;
 
       // 1. Lighting & Dramatic Red Wrong-Guess Shift
@@ -1950,7 +1894,7 @@ window.StuckOnMe3D = (() => {
         this.turnSpotlight.color.setHex(0xff4238);
       } else {
         this.redBurstLight.intensity = 0;
-        const baseLamp = this.lampOn ? 1.45 : 0.35;
+        const baseLamp = this.lampOn ? (this.cameraMode==='table' ? 2.3 : 1.45) : 0.35;
         this.lampLight.intensity = baseLamp + Math.sin(this.elapsed * 3.1) * 0.04;
         this.turnSpotlight.color.setHex(0xffd778);
       }
@@ -1986,30 +1930,20 @@ window.StuckOnMe3D = (() => {
         this.mochiCat.scale.set(1, scaleY, 1);
       }
 
-      // 2. Home Preview Puppet + Hinged Jaw Animation
-      if (this.homePuppetEntry && this.homePuppetEntry.root.visible) {
-        const h = this.homePuppetEntry;
-        h.headGroup.rotation.y = Math.sin(this.elapsed * 1.1) * 0.22;
-        h.puppetBodyRoot.position.y = Math.sin(this.elapsed * 2.3) * 0.03;
-        h.jawPivot.rotation.x = Math.max(0, Math.sin(this.elapsed * 2.5) - 0.65) * 0.55;
+      // The picker shows the whole standing figure. The game uses its seated pose.
+      const preview = this.homePuppetEntry;
+      if (preview?.root.visible) {
+        const age = this.elapsed-preview.arrived;
+        window.RoundCast.pose(preview,age,dt,'wave',age);
+        const yaw = preview.turn + .17 + .16*Math.sin(age*1.2);
+        preview.root.rotation.y += (yaw-preview.root.rotation.y)*(1-Math.exp(-dt*12));
       }
-
-      // Self Puppet animation when in 'self' (C key) camera mode
-      if (this.selfPuppetEntry && this.selfPuppetEntry.root.visible) {
-        const s = this.selfPuppetEntry;
-        s.headGroup.rotation.y = Math.sin(this.elapsed * 1.3) * 0.18;
-        s.puppetBodyRoot.position.y = Math.sin(this.elapsed * 2.5) * 0.03;
-        s.balloonsGroup.position.y = 2.55 + Math.sin(this.elapsed * 2.2) * 0.08;
-      }
-
-      // 3. Animate Seated 3D Puppets (with Muppet Hinged Jaw!) & Project Labels
       let spotlightActive = false;
       const projVec = new THREE.Vector3();
       const w = window.innerWidth;
       const h = window.innerHeight;
 
       for (const [pid, entry] of this.puppetEntries.entries()) {
-        const t = this.elapsed + entry.phaseOffset;
         const isTurn = this.lastPhase === 'playing' && this.activeTurnId === pid;
 
         // Swell-before-burst bounce
@@ -2021,51 +1955,7 @@ window.StuckOnMe3D = (() => {
           entry.puppetBodyRoot.scale.setScalar(1);
         }
 
-        if (entry.exploded) {
-          entry.headGroup.rotation.z = 0.35;
-          entry.headGroup.rotation.x = -0.22;
-          entry.jawPivot.rotation.x = 0.26;
-          entry.puppetBodyRoot.position.y = -0.05;
-        } else {
-          const bounceAmp = isTurn ? 0.07 : 0.022;
-          const bounceSpeed = isTurn ? 5.2 : 2.1;
-          entry.puppetBodyRoot.position.y = Math.sin(t * bounceSpeed) * bounceAmp;
-
-          let headYaw = Math.sin(t * 0.9) * 0.12;
-          let headPitch = Math.sin(t * 1.5) * 0.04;
-          let headRoll = Math.sin(t * 1.3) * 0.045;
-          // Active speaker's Muppet jaw flaps playfully!
-          let jawOpen = isTurn ? Math.max(0, Math.sin(t * 9.5)) * 0.24 : 0;
-
-          if (entry.reactAnim) {
-            const rt = this.elapsed - entry.reactAnim.start;
-            if (rt > entry.reactAnim.duration) {
-              entry.reactAnim = null;
-            } else if (entry.reactAnim.type === 'yes') {
-              headPitch = Math.sin(rt * 16) * 0.28;
-              jawOpen = 0.25;
-            } else if (entry.reactAnim.type === 'nope') {
-              headYaw = Math.sin(rt * 16) * 0.36;
-              jawOpen = 0.18;
-            } else if (entry.reactAnim.type === 'haha' || entry.reactAnim.type === 'bravo') {
-              entry.puppetBodyRoot.position.y = Math.abs(Math.sin(rt * 14)) * 0.12;
-              jawOpen = Math.abs(Math.sin(rt * 16)) * 0.36;
-            } else if (entry.reactAnim.type === 'what') {
-              headRoll = 0.28 * Math.sin(rt * 6);
-              jawOpen = 0.34;
-            } else {
-              headRoll = 0.22 * Math.sin(rt * 4);
-              jawOpen = 0.12;
-            }
-          }
-
-          entry.headGroup.rotation.set(headPitch, headYaw, headRoll);
-          entry.jawPivot.rotation.x = jawOpen;
-          entry.leftArm.rotation.x = isTurn ? Math.sin(t * 7.5) * 0.34 : Math.sin(t * 1.6) * 0.06;
-          entry.rightArm.rotation.x = isTurn ? -Math.sin(t * 7.5) * 0.34 : -Math.sin(t * 1.6) * 0.06;
-          entry.balloonsGroup.position.y = 2.55 + Math.sin(t * 2.2) * 0.08;
-        }
-
+        this.posePlayer(entry,dt,isTurn);
         if (isTurn) {
           spotlightActive = true;
           this.turnSpotlightTarget.position.lerp(
@@ -2079,11 +1969,11 @@ window.StuckOnMe3D = (() => {
           if (!showLabels) {
             entry.labelEl.style.opacity = '0';
           } else {
-            projVec.copy(entry.root.position).add(new THREE.Vector3(0, entry.foreheadCard.visible ? 3.42 : 2.95, 0));
+            projVec.copy(entry.root.position).add(new THREE.Vector3(0, entry.foreheadCard.visible ? 1.745 : 2.83, 0));
             projVec.project(this.camera);
-            if (projVec.z < 1 && projVec.x > -1.05 && projVec.x < 1.05 && projVec.y > -1 && projVec.y < 1) {
+            if (projVec.z < 1 && projVec.z > -1 && Math.abs(projVec.x)<.975 && Math.abs(projVec.y)<1) {
               const sx = (projVec.x * 0.5 + 0.5) * w;
-              const sy = (-projVec.y * 0.5 + 0.5) * h;
+              const sy = Math.min((-projVec.y * 0.5 + 0.5) * h, this.cameraMode==='table' ? this.rackTop-6 : h);
               entry.labelEl.style.opacity = '1';
               entry.labelEl.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
             } else {
@@ -2093,43 +1983,14 @@ window.StuckOnMe3D = (() => {
         }
       }
 
-      // Project Mochi Zzz tag
-      if (this.mochiLabelEl) {
-        const showMochiTag = this.cameraMode === 'table';
-        if (!showMochiTag) {
-          this.mochiLabelEl.style.opacity = '0';
-        } else {
-          projVec.copy(this.mochiGroup.position).add(new THREE.Vector3(0, 1.75, 0));
-          projVec.project(this.camera);
-          if (projVec.z < 1 && projVec.x > -0.95 && projVec.x < 0.95 && projVec.y > -0.85 && projVec.y < 0.85) {
-            const sx = (projVec.x * 0.5 + 0.5) * w;
-            const sy = (-projVec.y * 0.5 + 0.5) * h;
-            this.mochiLabelEl.style.opacity = '0.9';
-            this.mochiLabelEl.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
-          } else {
-            this.mochiLabelEl.style.opacity = '0';
-          }
-        }
-      }
+      if(this.mochiLabelEl) this.mochiLabelEl.style.opacity='0';
 
       if (this.turnSpotlight) {
         const targetInt = spotlightActive ? 1.7 : 0;
         this.turnSpotlight.intensity += (targetInt - this.turnSpotlight.intensity) * dt * 5;
       }
 
-      // 4. Animate 24 Physical 3D Cards (smooth 180° in-place flip + hop, zero clipping!)
-      for (let i = 0; i < this.cardTiles.length; i++) {
-        const tile = this.cardTiles[i];
-        tile.mesh.rotation.y += (tile.targetFlipY - tile.mesh.rotation.y) * Math.min(1, dt * 15);
-        const flipProgress = Math.sin(Math.min(Math.PI, Math.abs(tile.mesh.rotation.y)));
-        const targetY = tile.eliminated
-          ? tile.baseY - 0.022
-          : this.guessMode
-          ? tile.baseY + 0.04 + Math.sin(this.elapsed * 5 + i * 0.35) * 0.015
-          : tile.baseY;
-        const hopY = targetY + flipProgress * 0.045;
-        tile.pivot.position.y += (hopY - tile.pivot.position.y) * Math.min(1, dt * 12);
-      }
+      if(this.cardTiles.length) this.animateRack(dt);
 
       // 5. Update 3D Cotton Burst & Confetti Particles
       for (let i = this.fxParticles.length - 1; i >= 0; i--) {
@@ -2137,6 +1998,8 @@ window.StuckOnMe3D = (() => {
         p.life += dt;
         if (p.life >= p.maxLife) {
           this.fxGroup.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          p.mesh.material.dispose();
           this.fxParticles.splice(i, 1);
           continue;
         }
@@ -2161,12 +2024,13 @@ window.StuckOnMe3D = (() => {
       const desiredLook = this.cameraLookTarget.clone();
 
       if (this.cameraMode === 'home') {
-        desiredPos.x = Math.sin(this.elapsed * 0.35) * 0.85;
-        desiredPos.y = 3.15 + Math.sin(this.elapsed * 0.5) * 0.07;
-      } else if (this.cameraMode === 'table' || this.cameraMode === 'lobby' || this.cameraMode === 'self') {
-        desiredLook.x += -Math.sin(this.panYawOffset) * 3.4;
-        desiredLook.y += this.panPitchOffset * 1.4;
-        desiredPos.x += Math.sin(this.panYawOffset) * 0.45;
+        desiredPos.x = Math.sin(this.elapsed * 0.35) * 0.17;
+        desiredPos.y += Math.sin(this.elapsed * 0.5) * 0.035;
+      } else if (this.cameraMode === 'table' || this.cameraMode === 'lobby') {
+        const forward = desiredLook.clone().sub(desiredPos);
+        forward.applyAxisAngle(new THREE.Vector3(0,1,0),this.panYawOffset);
+        forward.y += this.panPitchOffset * forward.length();
+        desiredLook.copy(desiredPos).add(forward);
       }
 
       if (this.zoomOffset !== 0) {
@@ -2174,8 +2038,8 @@ window.StuckOnMe3D = (() => {
         desiredPos.addScaledVector(dir, -this.zoomOffset);
       }
 
-      this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.8));
-      this.currentLook.lerp(desiredLook, Math.min(1, dt * 7.8));
+      this.camera.position.lerp(desiredPos, 1-Math.exp(-dt*9));
+      this.currentLook.lerp(desiredLook, 1-Math.exp(-dt*11));
 
       if (this.shakeTime > 0) {
         this.shakeTime -= dt;
@@ -2184,8 +2048,17 @@ window.StuckOnMe3D = (() => {
         this.camera.position.y += (Math.random() - 0.5) * s;
       }
 
+      this.lens.lerp(this.lensTarget, 1 - Math.exp(-dt*10));
+      this.camera.zoom = this.lens.z;
+      this.camera.setViewOffset(w,h,this.lens.x,this.lens.y,w,h);
       this.camera.lookAt(this.currentLook);
       this.renderer.render(this.scene, this.camera);
+      if (this.cameraMode==='table' && this.cardTiles.length) {
+        this.renderer.autoClear=false;
+        this.renderer.clearDepth();
+        this.renderer.render(this.rackScene,this.rackCamera);
+        this.renderer.autoClear=true;
+      }
     }
   }
 

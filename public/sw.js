@@ -1,9 +1,12 @@
-const CACHE_NAME = 'stuck-on-me-3d-v5';
+const CACHE_NAME = 'stuck-on-me-3d-v9';
 const ASSETS = [
   '/',
   '/index.html',
   '/style.css',
   '/vendor/three.min.js',
+  '/card-art.js',
+  '/puppets.js',
+  '/portraits.webp',
   '/scene3d.js',
   '/app.js',
   '/manifest.json',

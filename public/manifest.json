@@ -1,7 +1,7 @@
 {
   "name": "贴我头上 · Stuck On Me 手机联机版",
   "short_name": "贴我头上",
-  "description": "温馨毛毡玩偶风多人额头贴牌猜词派对游戏，2-8人手机联机即开即玩",
+  "description": "极简小人多人额头贴牌猜词派对游戏，2-8人手机联机即开即玩",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

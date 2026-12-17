@@ -1,17 +1,9 @@
 (() => {
   'use strict';
 
-  // Official 8 Stuck On Me puppet presets
-  const AVATARS = [
-    { id: 'gumdrop', name: '软糖', color: '#ab8cd7' },
-    { id: 'button', name: '纽扣', color: '#f0e3cd' },
-    { id: 'pretzel', name: '椒盐', color: '#dab68b' },
-    { id: 'pine', name: '小松', color: '#f3c49d' },
-    { id: 'tomato', name: '小番茄', color: '#da562a' },
-    { id: 'chestnut', name: '板栗', color: '#7b482f' },
-    { id: 'hazel', name: '榛子', color: '#e49c9c' },
-    { id: 'caramel', name: '焦糖', color: '#cb8b49' }
-  ];
+  const AVATARS = Object.entries(window.RoundCast.specs).map(([id, spec]) => ({
+    id, name:spec.name
+  }));
 
   // ==================== WEB AUDIO ENGINE (SFX + DRUMROLL + COZY RECORD PLAYER BGM) ====================
   const Sound = (() => {
@@ -105,7 +97,7 @@
         tone(659.25, 0.14, 'triangle', 0.11, 0.08);
       },
       drumroll() {
-        // Authentic 1.5s accelerating snare drumroll before guess reveal!
+        // 1.5s accelerating snare drumroll before guess reveal!
         for (let i = 0; i < 16; i++) {
           const delay = i * 0.085;
           tone(140 + (i % 2) * 35 + i * 4, 0.065, 'triangle', 0.08 + i * 0.004, delay);
@@ -168,10 +160,8 @@
     avatar: validInitialAvatar,
     roomCode: '',
     room: null,
-    cameraView: 'table', // 'table' | 'board' | 'self'
     guessMode: false,
     pendingGuessCard: null,
-    onlyShowAlive: false,
     manualLeave: false,
     scene3d: null
   };
@@ -243,7 +233,7 @@
   function renderTimerPill() {
     const pill = $('turn-timer-pill');
     if (!pill) return;
-    pill.textContent = `⏳ ${state.turnRemainingLocal}`;
+    pill.textContent = String(state.turnRemainingLocal);
     pill.classList.toggle('urgent', state.turnRemainingLocal <= 15);
   }
 
@@ -354,31 +344,19 @@
         break;
 
       case 'game_started':
-        state.guessMode = false;
-        state.onlyShowAlive = false;
-        state.cameraView = 'table';
+        setGuessMode(false);
         $('modal-finish').classList.add('hidden');
         $('result-banner').classList.add('hidden');
         $('turn-header-box').style.opacity = '1';
         if (state.scene3d) {
-          state.scene3d.setGuessMode(false, []);
-          state.scene3d.setOnlyShowAlive(false, []);
           state.scene3d.setCameraMode('table');
         }
         Sound.turn();
-        showToast(`第 ${msg.roundNumber} 局开始！先看看大家额头上的牌吧`, 'success');
         break;
 
       case 'turn_changed':
         Sound.turn();
-        if (msg.playerId === state.playerId) {
-          showToast('🎤 轮到你提问啦！', 'success');
-        } else {
-          showToast(`轮到 ${msg.playerName} 提问`, 'info');
-          if (state.scene3d && state.cameraView === 'table') {
-            state.scene3d.focusPlayer(msg.playerId);
-          }
-        }
+        if (msg.playerId !== state.playerId) state.scene3d?.focusPlayer(msg.playerId);
         break;
 
       case 'player_reaction':
@@ -399,7 +377,7 @@
 
       case 'guess_drumroll':
         Sound.drumroll();
-        setGameCameraView('table');
+        setGuessMode(false);
         if (state.scene3d) state.scene3d.focusPlayer(msg.playerId);
         showResultBanner(
           'drumroll',
@@ -416,14 +394,10 @@
   }
 
   function handleGuessResult(msg) {
-    state.guessMode = false;
-    if (state.scene3d) {
-      state.scene3d.setGuessMode(false, state.room ? state.room.myEliminatedIds : []);
-    }
+    setGuessMode(false);
 
     if (msg.correct) {
       Sound.win();
-      setGameCameraView('table');
       if (state.scene3d) state.scene3d.triggerVictoryConfetti();
       const bonusStr = msg.quickBonus > 0 ? ` · +5 率先猜中, +${msg.quickBonus} 迅速推理` : ' · +5 率先猜中';
       showResultBanner(
@@ -440,7 +414,6 @@
     }
 
     // Wrong guess!
-    setGameCameraView('table');
     if (msg.exploded) {
       Sound.boom();
       if (state.scene3d) state.scene3d.triggerExplosion(msg.playerId, true);
@@ -470,13 +443,11 @@
     const card = room.boardCards.find((c) => c.id === cardId);
     if (!card) return;
 
-    if (state.cameraView === 'table' && !state.guessMode) {
-      setGameCameraView('board');
-      Sound.pop();
-      return;
-    }
-
     if (state.guessMode) {
+      if (room.myEliminatedIds.includes(cardId)) {
+        showToast('这张牌已排除，先退出猜词并翻回它');
+        return;
+      }
       openConfirmGuess(card);
     } else {
       Sound.flip();
@@ -488,22 +459,25 @@
     }
   }
 
-  // Drag-Swipe across multiple cards on the walnut board!
-  function on3DSwipeCard(cardId, eliminated) {
+  // Commit the preview once per completed stroke, including its first card.
+  function on3DSwipeCards(cardIds, eliminated) {
     const room = state.room;
     if (!room || room.phase !== 'playing' || state.guessMode) return;
-    const exists = room.myEliminatedIds.includes(cardId);
-    if (eliminated && !exists) {
-      room.myEliminatedIds.push(cardId);
-      Sound.flip();
-      syncBoardVisuals();
-      sendWS({ type: 'toggle_card', cardId, eliminated: true });
-    } else if (!eliminated && exists) {
-      room.myEliminatedIds = room.myEliminatedIds.filter((id) => id !== cardId);
-      Sound.flip();
-      syncBoardVisuals();
-      sendWS({ type: 'toggle_card', cardId, eliminated: false });
-    }
+    const ids = new Set(room.myEliminatedIds);
+    cardIds.forEach(id => eliminated ? ids.add(id) : ids.delete(id));
+    room.myEliminatedIds = [...ids];
+    Sound.flip();
+    syncBoardVisuals();
+    sendWS({type:'batch_toggle_cards',cardIds,eliminated});
+  }
+
+  function showCardArt(element, card) {
+    const patch = document.createElement('canvas');
+    patch.width = patch.height = 256;
+    const ctx = patch.getContext('2d');
+    ctx.translate(-32,-23);
+    if (window.drawAnimalPatch(ctx,card.id)) element.replaceChildren(patch);
+    else element.textContent = card.emoji;
   }
 
   function on3DPuppetTap(playerId) {
@@ -514,7 +488,7 @@
 
     Sound.pop();
     $('inspect-owner').textContent = `${p.name} 额头上贴着`;
-    $('inspect-emoji').textContent = p.card.emoji;
+    showCardArt($('inspect-emoji'),p.card);
     $('inspect-name').textContent = p.card.name;
     $('inspect-hint').textContent = p.card.hint ? `特征小提示：${p.card.hint}` : '';
     $('modal-inspect').classList.remove('hidden');
@@ -540,40 +514,26 @@
 
   function toggleRecordPlayerMusic() {
     const playing = Sound.toggleBgm();
-    $('btn-music-game').classList.toggle('active-music', playing);
+    $('btn-music-game').textContent = playing ? '关闭音乐' : '播放音乐';
     showToast(playing ? '🎵 唱片机已播放温馨木屋 BGM' : '🔇 唱片机音乐已暂停', 'info');
   }
 
-  // ==================== CAMERA VIEW CONTROL (TABLE / BOARD / SELF) ====================
-  function setGameCameraView(view) {
-    state.cameraView = view;
-    if (state.scene3d) state.scene3d.setCameraMode(view);
-    updateGameCameraHUD();
-  }
-
-  function updateGameCameraHUD() {
-    const isBoard = state.cameraView === 'board';
-    const isSelf = state.cameraView === 'self';
-    const remaining = state.room ? (state.room.boardCards.length - (state.room.myEliminatedIds || []).length) : 24;
-
-    $('btn-toggle-camera').textContent = isBoard ? '👀 看圆桌' : `🎴 翻牌板 (${remaining})`;
-    $('btn-self-camera').textContent = isSelf ? '👀 回圆桌' : '👤 看自己';
-    $('turn-header-box').classList.toggle('hidden', isBoard);
-    $('react-row').classList.toggle('hidden', isBoard);
-    $('board-tools-row').classList.toggle('hidden', !isBoard);
-    $('camera-hint-badge').classList.toggle('hidden', isBoard);
-    $('camera-hint-badge').textContent = isSelf
-      ? '👤 正在欣赏你自己的毛毡布偶（按 C 或点回圆桌返回）'
-      : '👆 拖动环视 · 双击回正 · 点玩偶放大额头牌 · 点 Mochi 撸猫';
+  function setGuessMode(enabled) {
+    state.guessMode = enabled;
+    state.scene3d?.setGuessMode(enabled,state.room?.myEliminatedIds || []);
+    $('btn-toggle-guess').setAttribute('aria-pressed',String(enabled));
+    $('btn-toggle-guess').title = enabled ? '取消猜词' : '猜词';
+    $('btn-toggle-guess').setAttribute('aria-label',$('btn-toggle-guess').title);
+    $('guess-mode-banner').classList.toggle('hidden',!enabled);
   }
 
   // ==================== RENDERING ====================
   function renderHomeAvatars() {
     const picker = $('avatar-picker');
     picker.innerHTML = AVATARS.map(
-      (av) => `
-      <button type="button" class="avatar-option ${av.id === state.avatar ? 'selected' : ''}" data-avatar="${av.id}">
-        <span class="avatar-dot" style="background:${av.color}"></span>
+      (av,index) => `
+      <button type="button" class="avatar-option ${av.id === state.avatar ? 'selected' : ''}" data-avatar="${av.id}" aria-pressed="${av.id === state.avatar}">
+        <span class="avatar-portrait" aria-hidden="true" style="background-position:${index*100/(AVATARS.length-1)}% 50%"></span>
         <span>${av.name}</span>
       </button>
     `
@@ -600,14 +560,16 @@
       clearInterval(state.turnTickTimer);
       $('modal-finish').classList.add('hidden');
       $('result-banner').classList.add('hidden');
+      setGuessMode(false);
+      $('modal-settings').classList.add('hidden');
+      $('modal-confirm-guess').classList.add('hidden');
+      $('modal-inspect').classList.add('hidden');
       showScreen('lobby');
       if (state.scene3d) state.scene3d.setCameraMode('lobby');
       renderLobby(room);
     } else {
       showScreen('game');
-      if (state.scene3d && !['table', 'board', 'self'].includes(state.scene3d.cameraMode)) {
-        state.scene3d.setCameraMode(state.cameraView);
-      }
+      state.scene3d?.setCameraMode('table');
       renderGameHUD(room);
       if (room.phase === 'playing') {
         startTurnCountdown(room.turnRemaining);
@@ -695,68 +657,37 @@
       bBadge.classList.add('hidden');
     }
 
-    // Authentic Top-Center Turn Header + Sub-instruction
-    if (room.phase === 'finished') {
-      $('turn-title').textContent = '🎉 本局已结束！';
-      $('turn-sub').textContent = room.crownHolderId === 'mochi' ? '🐱 没人猜中，Mochi 小猫夺走了本局皇冠！' : '看看全员额头牌大揭秘与积分吧';
-    } else if (me && me.exploded) {
-      $('turn-title').textContent = '💥 你已爆棉出局';
-      $('turn-sub').textContent = '本局继续快乐围观并回答大家的问题吧！';
-    } else if (room.isPractice) {
-      $('turn-title').textContent = '🧸 3D 练习圆桌';
-      $('turn-sub').textContent = '先看对面 3 只布偶额头的牌，再点「翻牌板」划动排雷！';
-    } else if (isMyTurn) {
-      $('turn-title').textContent = '🎤 轮到你提问啦！';
-      $('turn-sub').textContent = '大声问一个「是/否」问题，排雷后点下一位或直接猜词';
-    } else if (currentTurnPlayer) {
-      $('turn-title').textContent = `${currentTurnPlayer.name} 正在提问`;
-      $('turn-sub').textContent = '看着TA额头上的牌，大声回答「是 / 不是 / 算吧 / 不知道」';
-    }
-
-    const canAdvance = room.phase === 'playing' && (isMyTurn || isHost) && !room.isPractice;
-    $('btn-next-turn').classList.toggle('hidden', !canAdvance);
-    $('btn-next-turn').textContent = isMyTurn ? '过/下一位 →' : '切下一位 →';
-
-    const canGuess = room.phase === 'playing' && me && !me.exploded;
-    $('btn-toggle-guess').classList.toggle('hidden', !canGuess);
-    $('btn-toggle-guess').textContent = state.guessMode ? '取消猜词' : '🎯 猜词';
-    $('guess-mode-banner').classList.toggle('hidden', !state.guessMode || !canGuess);
-
+    // Top-Center Turn Header + Sub-instruction
+    $('turn-title').textContent = room.phase === 'finished' ? '本局结束'
+      : isMyTurn ? '轮到你提问' : (currentTurnPlayer?.name || '玩家') + ' 正在提问';
+    const canPass = room.phase === 'playing' && !room.isPractice && (isMyTurn || isHost);
+    $('btn-next-turn').classList.toggle('hidden', !canPass);
+    $('seat-controls').classList.toggle('hidden', room.players.length < 3);
+    const canGuess = room.phase === 'playing' && me && !me.exploded && !room.guessingPlayerId;
+    $('btn-toggle-guess').disabled = !canGuess;
+    if (!canGuess) setGuessMode(false);
+    $('btn-music-game').textContent = Sound.isBgmPlaying() ? '关闭音乐' : '播放音乐';
     syncBoardVisuals();
   }
 
   function syncBoardVisuals() {
     const room = state.room;
     if (!room) return;
-    const elimSet = new Set(room.myEliminatedIds || []);
-    const remainingCards = room.boardCards.filter((c) => !elimSet.has(c.id));
-    $('remaining-count').textContent = String(remainingCards.length);
-    $('btn-filter-alive').classList.toggle('active', state.onlyShowAlive);
-
-    // Authentic "Last Card Standing" auto-prompt when exactly 1 card remains upright!
-    const me = room.players.find((p) => p.id === state.playerId);
-    const showLastCard = room.phase === 'playing' && me && !me.exploded && !state.guessMode && remainingCards.length === 1;
-    $('last-card-prompt').classList.toggle('hidden', !showLastCard);
-    if (showLastCard) {
-      const onlyCard = remainingCards[0];
-      $('last-card-name').textContent = `${onlyCard.emoji} ${onlyCard.name}`;
-      $('btn-last-card-guess').dataset.cardId = onlyCard.id;
-    }
-
-    if (state.scene3d) state.scene3d.updateCardRackStates(room.myEliminatedIds || []);
-    updateGameCameraHUD();
+    const eliminated = room.myEliminatedIds || [];
+    $('btn-reset-board').disabled = !eliminated.length || room.phase !== 'playing';
+    state.scene3d?.updateCardRackStates(eliminated);
   }
 
   function openConfirmGuess(card) {
     const room = state.room;
     const me = room ? room.players.find((p) => p.id === state.playerId) : null;
     state.pendingGuessCard = card;
-    $('confirm-guess-emoji').textContent = card.emoji;
+    showCardArt($('confirm-guess-emoji'),card);
     $('confirm-guess-name').textContent = card.name;
     if (me && me.lives > 1) {
       $('confirm-guess-warn').textContent = `🎈 你还剩 ${me.lives} 个气球，猜错会戳破 1 个气球！`;
     } else {
-      $('confirm-guess-warn').textContent = '⚠️ 猜错你的 3D 毛毡布偶就会原地膨胀爆成漫天白棉！';
+      $('confirm-guess-warn').textContent = '⚠️ 猜错你的 3D 小人就会原地膨胀爆成漫天白棉！';
     }
     $('modal-confirm-guess').classList.remove('hidden');
   }
@@ -772,7 +703,7 @@
     } else if (room.finishReason === 'last_standing' && winner) {
       $('finish-icon').textContent = '👑';
       $('finish-title').textContent = `${winner.name} 笑到最后！`;
-      $('finish-subtitle').textContent = '其他毛毡布偶全都爆棉出局，唯一幸存者获得 +3 pts！';
+      $('finish-subtitle').textContent = '其他小人全都爆棉出局，唯一幸存者获得 +3 pts！';
     } else {
       $('finish-icon').textContent = '🐱👑';
       $('finish-title').textContent = 'Mochi 小猫夺走了皇冠！';
@@ -825,7 +756,7 @@
     ta.remove();
   }
 
-  // ==================== EVENT BINDINGS & OFFICIAL KEYBOARD SHORTCUTS ====================
+  // ==================== EVENT BINDINGS & KEYBOARD SHORTCUTS ====================
   function bindEvents() {
     $('input-name').value = state.name;
 
@@ -872,7 +803,7 @@
       localStorage.setItem('som_player_avatar', next.id);
       Sound.flip();
       sendWS({ type: 'update_profile', avatar: next.id });
-      showToast(`已切换为官方布偶【${next.name}】！`, 'info');
+      showToast(`已切换为小人【${next.name}】！`, 'info');
     });
 
     $('btn-copy-link').addEventListener('click', () => {
@@ -898,60 +829,38 @@
     $('btn-start-practice').addEventListener('click', () => sendWS({ type: 'start_game', practice: true }));
 
     // Camera Buttons
-    $('btn-toggle-camera').addEventListener('click', () => {
-      Sound.pop();
-      setGameCameraView(state.cameraView === 'board' ? 'table' : 'board');
-    });
-
-    $('btn-self-camera').addEventListener('click', () => {
-      Sound.pop();
-      setGameCameraView(state.cameraView === 'self' ? 'table' : 'self');
-    });
-
+    $('seat-prev').addEventListener('click', () => state.scene3d.stepSeat(-1));
+    $('seat-next').addEventListener('click', () => state.scene3d.stepSeat(1));
     $('btn-music-game').addEventListener('click', toggleRecordPlayerMusic);
-    $('btn-next-turn').addEventListener('click', () => sendWS({ type: 'next_turn' }));
-
-    const toggleGuessMode = () => {
-      state.guessMode = !state.guessMode;
+    $('btn-settings').addEventListener('click', () => $('modal-settings').classList.remove('hidden'));
+    $('btn-close-settings').addEventListener('click', () => $('modal-settings').classList.add('hidden'));
+    $('btn-next-turn').addEventListener('click', () => sendWS({type:'next_turn'}));
+    $('btn-toggle-guess').addEventListener('click', () => {
+      const room = state.room;
+      if (!room || room.phase !== 'playing') return;
+      const choices = room.boardCards.filter(card=>!room.myEliminatedIds.includes(card.id));
+      if (!state.guessMode && !choices.length) return showToast('没有剩余牌，请先翻回一张');
       Sound.pop();
-      if (state.guessMode) setGameCameraView('board');
-      if (state.scene3d) state.scene3d.setGuessMode(state.guessMode, state.room ? state.room.myEliminatedIds : []);
-      renderGameHUD(state.room);
-    };
-
-    $('btn-toggle-guess').addEventListener('click', toggleGuessMode);
-    $('btn-board-guess-circle').addEventListener('click', toggleGuessMode);
-
-    $('btn-cancel-guess').addEventListener('click', () => {
-      state.guessMode = false;
-      if (state.scene3d) state.scene3d.setGuessMode(false, state.room ? state.room.myEliminatedIds : []);
-      renderGameHUD(state.room);
+      if (!state.guessMode && choices.length === 1) return openConfirmGuess(choices[0]);
+      setGuessMode(!state.guessMode);
     });
-
-    // Last Card Standing quick lock-in!
-    $('btn-last-card-guess').addEventListener('click', () => {
-      const cid = $('btn-last-card-guess').dataset.cardId;
-      const card = state.room ? state.room.boardCards.find((c) => c.id === cid) : null;
-      if (card) openConfirmGuess(card);
-    });
-
-    $('btn-filter-alive').addEventListener('click', () => {
-      state.onlyShowAlive = !state.onlyShowAlive;
-      Sound.flip();
-      if (state.scene3d) state.scene3d.setOnlyShowAlive(state.onlyShowAlive, state.room ? state.room.myEliminatedIds : []);
-      syncBoardVisuals();
-    });
+    if (document.fullscreenEnabled) {
+      $('btn-fullscreen').classList.remove('hidden');
+      $('btn-fullscreen').addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch { showToast('当前浏览器不支持全屏'); }
+      });
+    }
 
     $('btn-reset-board').addEventListener('click', () => {
       if (!state.room) return;
       Sound.flip();
+      setGuessMode(false);
       state.room.myEliminatedIds = [];
       syncBoardVisuals();
       sendWS({ type: 'reset_board' });
-    });
-
-    document.querySelectorAll('.react-btn').forEach((btn) => {
-      btn.addEventListener('click', () => sendWS({ type: 'react', reaction: btn.dataset.react }));
     });
 
     $('btn-back-lobby-game').addEventListener('click', () => sendWS({ type: 'back_to_lobby' }));
@@ -993,33 +902,24 @@
     $('btn-open-pwa-tip').addEventListener('click', () => $('modal-pwa').classList.remove('hidden'));
     $('btn-close-pwa').addEventListener('click', () => $('modal-pwa').classList.add('hidden'));
 
-    ['modal-confirm-guess', 'modal-inspect', 'modal-rules', 'modal-pwa'].forEach((id) => {
+    ['modal-confirm-guess', 'modal-inspect', 'modal-rules', 'modal-pwa', 'modal-settings'].forEach((id) => {
       $(id).addEventListener('click', (e) => {
-        if (e.target.id === id) $(id).classList.add('hidden');
+        if (e.target.id !== id) return;
+        if (id === 'modal-confirm-guess') state.pendingGuessCard = null;
+        $(id).classList.add('hidden');
       });
     });
 
-    // Official Stuck On Me PC Keyboard Shortcuts (C, N, Home, 1-6)!
-    window.addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      if (!state.room || state.room.phase !== 'playing') return;
-
-      const key = e.key.toLowerCase();
-      if (key === 'c') {
-        Sound.pop();
-        setGameCameraView(state.cameraView === 'self' ? 'table' : 'self');
-      } else if (key === 'n') {
-        if (!$('btn-next-turn').classList.contains('hidden')) {
-          sendWS({ type: 'next_turn' });
-        }
-      } else if (e.key === 'Home') {
-        if (state.scene3d) state.scene3d.recenterCamera();
-      } else {
-        const emoteMap = { '1': 'haha', '2': 'yes', '3': 'nope', '4': 'bravo', '5': 'what', '6': 'ugh' };
-        if (emoteMap[key]) {
-          sendWS({ type: 'react', reaction: emoteMap[key] });
-        }
+    window.addEventListener('keydown', e => {
+      if (state.room?.phase !== 'playing' || e.repeat) return;
+      const modal = document.querySelector('.modal-backdrop:not(.hidden)');
+      if (modal) {
+        if (e.key === 'Escape' && modal.id !== 'modal-finish') modal.click();
+        return;
       }
+      if (e.key === 'Escape') setGuessMode(false);
+      if (e.key.toLowerCase() === 'n' && !$('btn-next-turn').classList.contains('hidden')) $('btn-next-turn').click();
+      if (e.key === 'Home') state.scene3d?.recenterCamera();
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -1044,7 +944,7 @@
       $('scene-labels'),
       {
         onCardTap: on3DCardTap,
-        onSwipeCard: on3DSwipeCard,
+        onSwipeCards: on3DSwipeCards,
         onPuppetTap: on3DPuppetTap,
         onRoomToyTap: on3DRoomToyTap,
         isMusicPlaying: () => Sound.isBgmPlaying()
