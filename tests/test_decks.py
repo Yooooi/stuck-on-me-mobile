@@ -15,7 +15,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(cards), 1105)
         self.assertEqual(len({card["id"] for card in cards}), len(cards))
         names = Counter(c["name"] for d in DECKS if d["id"] != "sanguosha" for c in d["cards"])
-        self.assertEqual({n:k for n,k in names.items() if k>1}, {"成都":2, "柴犬":2})
+        self.assertEqual({n:k for n,k in names.items() if k>1}, {"柴犬":2})
         self.assertTrue(all("number" in c or c.get("art") for c in cards))
         for deck in DECKS:
             # A historical name may also appear in the separate people deck.
@@ -31,7 +31,7 @@ class CatalogTest(unittest.TestCase):
             ("songs", "演唱", "青花瓷", "周杰伦"),
             ("anime", "关联动画", "猪八戒", "西游记"),
             ("cuisine", "特色", "重庆火锅", "九宫格红汤"),
-            ("cities", "地标", "北京", "故宫"),
+            ("cities", "所在地", "故宫", "北京"),
         ):
             with self.subTest(deck=deck_id):
                 cards = DECK_BY_ID[deck_id]["cards"]
@@ -54,6 +54,7 @@ class CatalogTest(unittest.TestCase):
 
     def test_anime_full_table_preserves_multiple_candidates(self):
         cards = DECK_BY_ID["anime"]["cards"]
+        self.assertTrue({"江户川柯南", "路飞", "漩涡鸣人"} <= {c["name"] for c in cards})
         self.assertEqual(Counter(c["region"] for c in cards), {"cn":20, "jp":20})
         self.assertEqual(Counter(c["hint"] for c in cards if c["region"] == "jp"), {
             "关联动画 · 名侦探柯南":6, "关联动画 · 海贼王":8, "关联动画 · 火影忍者":6

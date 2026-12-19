@@ -40,7 +40,7 @@ REACTIONS = {
 
 
 def apply_anime_names(deck, names):
-    """Replace the Japanese identity labels with a local roster, retaining the clue art."""
+    """Override the Japanese names with a local roster, retaining the clue art."""
     groups = defaultdict(list)
     for card in deck["cards"]:
         if card["region"] == "jp":
