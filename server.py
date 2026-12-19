@@ -5,6 +5,7 @@ import random
 import socket
 import time
 import uuid
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -13,6 +14,7 @@ from aiohttp import WSMsgType, web
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 DECKS_FILE = BASE_DIR / "data" / "decks.json"
+ANIME_NAMES_FILE = BASE_DIR / "data" / "anime-jp.json"
 
 ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 MAX_PLAYERS = 8
@@ -37,9 +39,39 @@ REACTIONS = {
 }
 
 
+def apply_anime_names(deck, names):
+    """Replace the Japanese identity labels with a local roster, retaining the clue art."""
+    groups = defaultdict(list)
+    for card in deck["cards"]:
+        if card["region"] == "jp":
+            groups[card["hint"].split(" · ")[-1]].append(card)
+    if not isinstance(names, dict) or set(names) != set(groups):
+        raise ValueError("日漫名单必须包含且仅包含名侦探柯南、海贼王和火影忍者")
+    seen = {c["name"] for c in deck["cards"] if c["region"] == "cn"}
+    replacements = []
+    for title, slots in groups.items():
+        cast = names[title]
+        if not isinstance(cast, list) or not 4 <= len(cast) <= len(slots):
+            raise ValueError(f"《{title}》需要 4 至 {len(slots)} 个名字")
+        for i, (card, name) in enumerate(zip(slots, cast)):
+            if not isinstance(name, str) or not name.strip() or name.strip() in seen:
+                raise ValueError(f"《{title}》中的名字不能为空或重复")
+            seen.add(name.strip())
+            # An unpaired entry shares a clue slot with one other candidate.
+            if i == len(cast) - 1 and len(cast) % 2:
+                card = {**card, "art": slots[i-2]["art"]}
+            replacements.append({**card, "name": name.strip()})
+    deck["cards"] = [c for c in deck["cards"] if c["region"] == "cn"] + replacements
+    deck["description"] = "国漫、日漫各 12 张。日漫只从《名侦探柯南》《海贼王》《火影忍者》各抽 4 人。"
+
+
 def load_decks() -> List[Dict[str, Any]]:
     with open(DECKS_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+        decks = json.load(f)
+    if ANIME_NAMES_FILE.is_file():
+        with ANIME_NAMES_FILE.open(encoding="utf-8-sig") as f:
+            apply_anime_names(next(d for d in decks if d["id"] == "anime"), json.load(f))
+    return decks
 
 
 DECKS = load_decks()
@@ -82,6 +114,35 @@ def parse_round_decks(value: Any) -> List[List[str]]:
 
 def sample_deck_cards(deck_id: str) -> List[Dict[str, Any]]:
     cards = DECK_BY_ID[deck_id]["cards"]
+    if deck_id == "pets":
+        board = []
+        for kind in ("cat", "dog"):
+            board.extend(random.sample([c for c in cards if c["kind"] == kind], BOARD_SIZE // 2))
+        random.shuffle(board)
+        return board
+    if deck_id == "anime":
+        # Keep four candidates per series. Each clue icon appears at least twice.
+        board = []
+        for region in ("cn", "jp"):
+            casts = defaultdict(list)
+            for card in cards:
+                if card["region"] == region:
+                    casts[card["series"]].append(card)
+            for cast in random.sample(list(casts.values()), 3):
+                if len(cast) == 4:
+                    board.extend(cast)
+                    continue
+                # Each pair shares a secondary clue. Keep the catalogue art
+                # fixed and choose between alternatives for custom rosters.
+                slots = defaultdict(list)
+                for card in cast:
+                    slots[tuple(card["art"])].append(card)
+                candidates = [random.choice(group) for group in slots.values()]
+                pairs = list(zip(candidates[::2], candidates[1::2]))
+                for pair in random.sample(pairs, 2):
+                    board.extend(pair)
+        random.shuffle(board)
+        return board
     if deck_id == "sanguosha":
         generals = [c for c in cards if c["kind"] == "general"]
         equipment = [c for c in cards if c["kind"] != "general"]
@@ -235,8 +296,15 @@ class Room:
         self.drawn_deck_id = random.choice(self.round_decks[self.round_in_match])
         self.board_cards = sample_deck_cards(self.drawn_deck_id)
         self.round_in_match += 1
-        deal_pool = list(self.board_cards)
-        random.shuffle(deal_pool)
+        deal_pool = self.board_cards
+        if self.drawn_deck_id == "anime":
+            # With two seats per cast at most, each player sees at most one
+            # other member of their own cast, even at a full table.
+            casts = defaultdict(list)
+            for card in self.board_cards:
+                casts[card["series"]].append(card)
+            deal_pool = [card for cast in casts.values() for card in random.sample(cast, 2)]
+        dealt = random.sample(deal_pool, len(active))
 
         for p in self.all_players():
             p.guess_rank = None
@@ -244,7 +312,7 @@ class Room:
             p.failure = None
             p.solved = False
         for idx, p in enumerate(active):
-            p.card = deal_pool[idx % len(deal_pool)]
+            p.card = dealt[idx]
             p.eliminated_ids = []
             p.board_seq = 0
             p.lives = self.lives_mode

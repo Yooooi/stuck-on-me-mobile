@@ -577,7 +577,9 @@
     $('inspect-owner').textContent = `${p.name} 额头上贴着`;
     showCardArt($('inspect-emoji'),p.card);
     $('inspect-name').textContent = p.card.name;
-    $('inspect-hint').textContent = p.card.hint ? `特征小提示：${p.card.hint}` : '';
+    $('inspect-hint').textContent = room.deckId==='anime'
+      ? '建议围绕人物关系、经历和能力提问'
+      : p.card.hint ? `特征小提示：${p.card.hint}` : '';
     $('modal-inspect').classList.remove('hidden');
   }
 
@@ -800,8 +802,9 @@
     const deck=choices[previewIndex];
     $('preview-title').textContent=deck.name+' · '+deck.count+' 张'+
       (choices.length>1 ? ' ('+(previewIndex+1)+' / '+choices.length+')' : '');
-    $('preview-detail').textContent=deck.id==='sanguosha' ? deck.description : '';
-    $('preview-detail').classList.toggle('hidden',deck.id!=='sanguosha');
+    const showHints=['literature','songs','anime','cuisine','cities','pets'].includes(deck.id);
+    $('preview-detail').textContent=deck.description;
+    $('preview-detail').classList.toggle('hidden',!showHints && deck.id!=='sanguosha');
     for(const id of ['prev-pack','next-pack']) $(id).disabled=choices.length===1;
     if(!catalog){
       list.textContent='正在打开卡包…';
@@ -815,7 +818,37 @@
       }
     }
     if(!packOpen() || choices[previewIndex]!==deck || selection!==draft[editingRound] || !selection.has(deck.id))return;
-    list.replaceChildren(...catalog.find(d=>d.id===deck.id).cards.map(c=>cardCanvas(c,true)));
+    const cards=catalog.find(d=>d.id===deck.id).cards;
+    list.classList.toggle('anime-catalog',deck.id==='anime');
+    if(deck.id==='anime'){
+      // Keep the four related candidates together in the catalogue only.
+      const groups=new Map();
+      for(const card of cards){
+        if(!groups.has(card.series)){
+          const group=document.createElement('section');
+          const title=document.createElement('h4');
+          const region=document.createElement('span');
+          region.textContent=card.region==='cn' ? '国漫' : '日漫';
+          region.className=card.region;
+          title.append(region,card.hint.split(' · ').pop());
+          group.append(title);
+          groups.set(card.series,group);
+        }
+        groups.get(card.series).append(cardCanvas(card,true));
+      }
+      list.replaceChildren(...groups.values());
+      list.scrollTop=0;
+      return;
+    }
+    list.replaceChildren(...cards.map(card=>{
+      const art=cardCanvas(card,true);
+      if(!showHints) return art;
+      const item=document.createElement('figure');
+      const caption=document.createElement('figcaption');
+      caption.textContent=card.hint.split(' · ').pop();
+      item.append(art,caption);
+      return item;
+    }));
     list.scrollTop=0;
   }
   function closePacks(){

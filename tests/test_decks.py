@@ -4,23 +4,93 @@ from unittest.mock import patch
 
 from aiohttp.test_utils import AioHTTPTestCase
 
-from server import (DECKS, DECK_BY_ID, Player, Room, create_app, parse_deck_selection,
+from server import (DECKS, DECK_BY_ID, Player, Room, apply_anime_names, create_app, parse_deck_selection,
                     parse_round_decks, sample_deck_cards)
 
 
 class CatalogTest(unittest.TestCase):
     def test_catalog(self):
         cards = [card for deck in DECKS for card in deck["cards"]]
-        self.assertEqual(len(DECK_BY_ID), 21)
-        self.assertEqual(len(cards), 865)
+        self.assertEqual(len(DECK_BY_ID), 27)
+        self.assertEqual(len(cards), 1105)
         self.assertEqual(len({card["id"] for card in cards}), len(cards))
-        self.assertEqual(len({c["name"] for d in DECKS if d["id"] != "sanguosha" for c in d["cards"]}), 800)
+        names = Counter(c["name"] for d in DECKS if d["id"] != "sanguosha" for c in d["cards"])
+        self.assertEqual({n:k for n,k in names.items() if k>1}, {"成都":2, "柴犬":2})
         self.assertTrue(all("number" in c or c.get("art") for c in cards))
         for deck in DECKS:
             # A historical name may also appear in the separate people deck.
             self.assertEqual(len(deck["cards"]), 65 if deck["id"]=="sanguosha" else 40)
             self.assertEqual(len({c["name"] for c in deck["cards"]}), len(deck["cards"]))
             self.check_draw(deck["id"])
+
+    def test_culture_decks(self):
+        plan = [["literature","cuisine"], ["songs","cities"], ["anime"]]
+        self.assertEqual(parse_round_decks(plan), plan)
+        for deck_id, clue, title, example in (
+            ("literature", "作者", "三体", "刘慈欣"),
+            ("songs", "演唱", "青花瓷", "周杰伦"),
+            ("anime", "关联动画", "猪八戒", "西游记"),
+            ("cuisine", "特色", "重庆火锅", "九宫格红汤"),
+            ("cities", "地标", "北京", "故宫"),
+        ):
+            with self.subTest(deck=deck_id):
+                cards = DECK_BY_ID[deck_id]["cards"]
+                self.assertEqual(len({tuple(c["art"]) for c in cards}), 40)
+                self.assertTrue(all(c["hint"].startswith(clue + " · ") for c in cards))
+                self.assertEqual(next(c["hint"] for c in cards if c["name"] == title),
+                                 clue + " · " + example)
+
+    def test_pet_breeds(self):
+        cards = DECK_BY_ID["pets"]["cards"]
+        self.assertEqual(Counter(c["kind"] for c in cards), {"cat":20, "dog":20})
+        self.assertEqual(len({tuple(c["art"]) for c in cards}), 40)
+        for card in cards:
+            prefix = "猫 · " if card["kind"] == "cat" else "狗 · "
+            self.assertTrue(card["hint"].startswith(prefix))
+        for _ in range(20):
+            board = sample_deck_cards("pets")
+            self.assertEqual(Counter(c["kind"] for c in board), {"cat":12, "dog":12})
+            self.assertEqual(len({c["name"] for c in board}), 24)
+
+    def test_anime_full_table_preserves_multiple_candidates(self):
+        cards = DECK_BY_ID["anime"]["cards"]
+        self.assertEqual(Counter(c["region"] for c in cards), {"cn":20, "jp":20})
+        self.assertEqual(Counter(c["hint"] for c in cards if c["region"] == "jp"), {
+            "关联动画 · 名侦探柯南":6, "关联动画 · 海贼王":8, "关联动画 · 火影忍者":6
+        })
+        room = Room("TEST", "0")
+        room.player_order = [str(i) for i in range(8)]
+        room.players = {pid: Player(pid, pid, "button") for pid in room.player_order}
+        room.round_decks = [["anime"] for _ in range(3)]
+        for _ in range(30):
+            self.assertIsNone(room.start_game())
+            board = room.board_cards
+            self.assertEqual(Counter(c["region"] for c in board), {"cn":12, "jp":12})
+            self.assertTrue(all(c in cards for c in board))
+            self.assertEqual(Counter(c["series"] for c in board if c["region"] == "jp"),
+                             {"conan":4, "onepiece":4, "naruto":4})
+            self.assertEqual(sorted(Counter(c["series"] for c in board).values()), [4]*6)
+            for position in (0, 1):
+                self.assertGreaterEqual(min(Counter(c["art"][position] for c in board).values()), 2)
+            dealt = [p.card for p in room.human_players()]
+            self.assertEqual(len({c["id"] for c in dealt}), 8)
+            self.assertTrue(all(c in board for c in dealt))
+            self.assertLessEqual(max(Counter(c["series"] for c in dealt).values()), 2)
+            room.finish_round("complete")
+
+    def test_anime_local_names(self):
+        deck = DECK_BY_ID["anime"].copy()
+        names = {title: [f"{i}号成员{j}" for j in range(5)]
+                 for i, title in enumerate(("名侦探柯南", "海贼王", "火影忍者"))}
+        with self.assertRaises(ValueError):
+            apply_anime_names(deck, {**names, "其他": ["甲", "乙", "丙", "丁"]})
+        with self.assertRaises(ValueError):
+            apply_anime_names(deck, {**names, "海贼王": ["甲"] * 4})
+        apply_anime_names(deck, names)
+        self.assertEqual({c["name"] for c in deck["cards"] if c["region"] == "jp"},
+                         {name for group in names.values() for name in group})
+        with patch.dict(DECK_BY_ID, {"anime":deck}):
+            self.assertEqual(len(sample_deck_cards("anime")), 24)
 
     def test_sanguosha_classic(self):
         cards = DECK_BY_ID["sanguosha"]["cards"]
