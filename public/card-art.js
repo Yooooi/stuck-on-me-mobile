@@ -152,6 +152,7 @@ window.CardArt = (() => {
     if(code.startsWith('sg:')) window.ThreeKingdomsArt(c,code.slice(3));
     else if(code.startsWith('dish:')) window.DishArt(c,code.slice(5));
     else if(code.startsWith('pet:')) window.PetArt(c,code.slice(4));
+    else if(code.startsWith('skin:')) window.SkinArt(c,...code.slice(5).split(':'));
     else if(code.startsWith('clue:')) clueIcon(c,code);
     else if(!window.CardShapes[code]) bug(c,code);
     else for(const {p,fill,stroke,width,matrix} of layers(code)){
@@ -251,7 +252,12 @@ window.CardArt = (() => {
     c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
     const size=card.name.length<=3?(forehead?79:75):card.name.length===4?65:55;
     c.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
-    c.fillText(card.name,160,329,284);
+    if(card.kind==='knife' && card.model){
+      c.font='900 59px "PingFang SC","Microsoft YaHei",sans-serif';
+      c.fillText(card.name.slice(0,-card.model.length),160,291,284);
+      c.fillStyle='#784124';
+      c.fillText(card.model,160,356,284);
+    }else c.fillText(card.name,160,329,284);
     if(!grain){
       grain=document.createElement('canvas');grain.width=grain.height=128;
       const g=grain.getContext('2d');g.fillStyle='#723610';

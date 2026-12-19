@@ -114,9 +114,10 @@ def parse_round_decks(value: Any) -> List[List[str]]:
 
 def sample_deck_cards(deck_id: str) -> List[Dict[str, Any]]:
     cards = DECK_BY_ID[deck_id]["cards"]
-    if deck_id == "pets":
+    if deck_id in ("pets", "cs2"):
         board = []
-        for kind in ("cat", "dog"):
+        kinds = ("cat", "dog") if deck_id == "pets" else ("knife", "glove")
+        for kind in kinds:
             board.extend(random.sample([c for c in cards if c["kind"] == kind], BOARD_SIZE // 2))
         random.shuffle(board)
         return board
@@ -141,12 +142,6 @@ def sample_deck_cards(deck_id: str) -> List[Dict[str, Any]]:
                 pairs = list(zip(candidates[::2], candidates[1::2]))
                 for pair in random.sample(pairs, 2):
                     board.extend(pair)
-        random.shuffle(board)
-        return board
-    if deck_id == "sanguosha":
-        generals = [c for c in cards if c["kind"] == "general"]
-        equipment = [c for c in cards if c["kind"] != "general"]
-        board = random.sample(generals, BOARD_SIZE - 8) + random.sample(equipment, 8)
         random.shuffle(board)
         return board
     return random.sample(cards, BOARD_SIZE)

@@ -802,7 +802,7 @@
     const deck=choices[previewIndex];
     $('preview-title').textContent=deck.name+' · '+deck.count+' 张'+
       (choices.length>1 ? ' ('+(previewIndex+1)+' / '+choices.length+')' : '');
-    const showHints=['literature','songs','anime','cuisine','cities','pets'].includes(deck.id);
+    const showHints=['literature','songs','anime','cuisine','cities','pets','cs2'].includes(deck.id);
     $('preview-detail').textContent=deck.description;
     $('preview-detail').classList.toggle('hidden',!showHints && deck.id!=='sanguosha');
     for(const id of ['prev-pack','next-pack']) $(id).disabled=choices.length===1;

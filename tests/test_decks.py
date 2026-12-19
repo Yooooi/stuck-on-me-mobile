@@ -11,15 +11,15 @@ from server import (DECKS, DECK_BY_ID, Player, Room, apply_anime_names, create_a
 class CatalogTest(unittest.TestCase):
     def test_catalog(self):
         cards = [card for deck in DECKS for card in deck["cards"]]
-        self.assertEqual(len(DECK_BY_ID), 27)
-        self.assertEqual(len(cards), 1105)
+        self.assertEqual(len(DECK_BY_ID), 28)
+        self.assertEqual(len(cards), 1125)
         self.assertEqual(len({card["id"] for card in cards}), len(cards))
         names = Counter(c["name"] for d in DECKS if d["id"] != "sanguosha" for c in d["cards"])
-        self.assertEqual({n:k for n,k in names.items() if k>1}, {"柴犬":2})
+        self.assertEqual({n:k for n,k in names.items() if k>1}, {"柴犬":2, "弹弓":2})
         self.assertTrue(all("number" in c or c.get("art") for c in cards))
         for deck in DECKS:
             # A historical name may also appear in the separate people deck.
-            self.assertEqual(len(deck["cards"]), 65 if deck["id"]=="sanguosha" else 40)
+            self.assertEqual(len(deck["cards"]), 45 if deck["id"]=="sanguosha" else 40)
             self.assertEqual(len({c["name"] for c in deck["cards"]}), len(deck["cards"]))
             self.check_draw(deck["id"])
 
@@ -39,6 +39,22 @@ class CatalogTest(unittest.TestCase):
                 self.assertTrue(all(c["hint"].startswith(clue + " · ") for c in cards))
                 self.assertEqual(next(c["hint"] for c in cards if c["name"] == title),
                                  clue + " · " + example)
+
+    def test_cs2_skins(self):
+        cards = DECK_BY_ID["cs2"]["cards"]
+        self.assertEqual(Counter(c["kind"] for c in cards), {"knife":20, "glove":20})
+        self.assertEqual(len({tuple(c["art"]) for c in cards}), 40)
+        self.assertTrue({"树篱迷宫", "红宝石蝴蝶刀"} <= {c["name"] for c in cards})
+        self.assertEqual(len({c["model"] for c in cards if c["kind"] == "knife"}), 20)
+        finishes = {c["name"].removesuffix(c["model"]) if c["kind"] == "knife"
+                    else c["name"] for c in cards}
+        self.assertEqual(len(finishes), 40)
+        for card in cards:
+            if card["kind"] == "knife":
+                self.assertTrue(card["name"].endswith(card["model"]))
+        for _ in range(20):
+            board = sample_deck_cards("cs2")
+            self.assertEqual(Counter(c["kind"] for c in board), {"knife":12, "glove":12})
 
     def test_pet_breeds(self):
         cards = DECK_BY_ID["pets"]["cards"]
@@ -95,18 +111,15 @@ class CatalogTest(unittest.TestCase):
 
     def test_sanguosha_classic(self):
         cards = DECK_BY_ID["sanguosha"]["cards"]
-        self.assertEqual(Counter(c["kind"] for c in cards),
-                         {"general":45, "weapon":11, "armor":4, "mount":5})
-        self.assertEqual({c["name"] for c in cards if c["kind"]=="mount"},
-                         {"赤兔", "大宛", "的卢", "绝影", "爪黄飞电"})
-        self.assertEqual(Counter(c["hint"].split(" · ")[0] for c in cards if c["kind"]=="general"),
+        self.assertEqual(Counter(c["kind"] for c in cards), {"general":45})
+        self.assertEqual(Counter(c["hint"].split(" · ")[0] for c in cards),
                          {"标准版":25, "风":10, "火":10})
         names = {c["name"] for c in cards}
-        self.assertTrue({"诸葛亮", "卧龙诸葛亮", "神诸葛亮", "颜良文丑", "藤甲"} <= names)
+        self.assertTrue({"诸葛亮", "卧龙诸葛亮", "神诸葛亮", "颜良文丑"} <= names)
         self.assertFalse({"神曹操", "董卓", "木牛流马", "火杀", "酒"} & names)
         for _ in range(20):
             board = sample_deck_cards("sanguosha")
-            self.assertEqual(sum(c["kind"]=="general" for c in board), 16)
+            self.assertTrue(all(c["kind"]=="general" for c in board))
             self.assertEqual(len({c["id"] for c in board}), 24)
             self.assertTrue(all(c in cards for c in board))
 
